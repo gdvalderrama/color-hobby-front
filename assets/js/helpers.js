@@ -89,11 +89,22 @@
     </div>`;
   }
 
-  // Finds a paint by name, ignoring case and surrounding spaces.
-  function findPaintByName(paints, name) {
-    const wanted = String(name ?? '').trim().toLowerCase();
+  // The text shown for a paint in the name list. A range can have the same
+  // name more than once (for example a Base and an Air version), so add the type.
+  function paintLabel(paint) {
+    const name = String(paint?.name ?? '').trim();
+    const type = String(paint?.paint_type ?? '').trim();
+    return type ? `${name} (${type})` : name;
+  }
+
+  // Finds a paint by its label or its plain name, ignoring case and surrounding spaces.
+  function findPaintByName(paints, text) {
+    const wanted = String(text ?? '').trim().toLowerCase();
     if (!wanted || !Array.isArray(paints)) return null;
-    return paints.find(p => String(p?.name ?? '').trim().toLowerCase() === wanted) || null;
+    const same = value => value.toLowerCase() === wanted;
+    return paints.find(p => same(paintLabel(p)))
+      || paints.find(p => same(String(p?.name ?? '').trim()))
+      || null;
   }
 
   // Reads the range and color from URL parameters (for shared links) or a
@@ -110,7 +121,7 @@
 
   const api = {
     isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
-    buildColorCard, buildResults, findPaintByName, parseState,
+    buildColorCard, buildResults, paintLabel, findPaintByName, parseState,
   };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;

@@ -5,7 +5,7 @@ const MATCH_LIMIT = 3;
 const STORAGE_KEY = 'color-approximator:last';
 
 const {
-  isHex, normalizeHex, escapeHtml, buildResults, findPaintByName, parseState,
+  isHex, normalizeHex, escapeHtml, buildResults, paintLabel, findPaintByName, parseState,
 } = window.ColorHelpers;
 
 const colorInput = document.getElementById('color');
@@ -271,7 +271,7 @@ sourceRangeSelect.addEventListener('change', async () => {
   sourcePaints = result.data;
   for (const paint of sourcePaints) {
     const option = document.createElement('option');
-    option.value = paint.name;
+    option.value = paintLabel(paint);
     sourcePaintList.appendChild(option);
   }
   sourcePaintInput.disabled = false;

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
-  buildColorCard, buildResults, findPaintByName, parseState,
+  buildColorCard, buildResults, paintLabel, findPaintByName, parseState,
 } = require('../assets/js/helpers.js');
 
 test('isHex accepts only #RRGGBB', () => {
@@ -84,6 +84,17 @@ test('findPaintByName ignores case and spaces', () => {
   assert.equal(findPaintByName(paints, ' guilliman blue ').name, 'Guilliman Blue');
   assert.equal(findPaintByName(paints, 'Guilliman'), null);
   assert.equal(findPaintByName(null, 'x'), null);
+});
+
+test('paintLabel adds the type so paints with the same name stay apart', () => {
+  const paints = [
+    { name: 'Abaddon Black', paint_type: 'Base', paint_color: '#231f20' },
+    { name: 'Abaddon Black', paint_type: 'Air', paint_color: '#000000' },
+  ];
+  assert.equal(paintLabel(paints[1]), 'Abaddon Black (Air)');
+  assert.equal(paintLabel({ name: 'Plain' }), 'Plain');
+  assert.equal(findPaintByName(paints, 'abaddon black (air)').paint_color, '#000000');
+  assert.equal(findPaintByName(paints, 'Abaddon Black').paint_type, 'Base');
 });
 
 test('parseState reads URL parameters and saved objects and drops bad values', () => {

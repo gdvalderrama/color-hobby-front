@@ -96,7 +96,8 @@ test('choosing a paint you own fills in its color', async () => {
   await tick(10);
   assert.deepEqual(requests[0], { paint_range_id: 'CPS', list_paints: true });
   assert.equal($('source_paint').disabled, false);
-  $('source_paint').value = 'abaddon black';
+  assert.equal($('source_paint_list').querySelector('option').value, 'Abaddon Black (Base)');
+  $('source_paint').value = 'abaddon black (base)';
   $('source_paint').dispatchEvent(new source.ownerDocument.defaultView.Event('input'));
   assert.equal($('color').value, '#231f20');
 });
