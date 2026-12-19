@@ -113,3 +113,33 @@ test('paint lookup explains when the backend does not support it yet', async () 
   assert.match($('source-paint-status').textContent, /not available yet/);
   assert.equal($('source_paint').disabled, true);
 });
+
+test('picking ranges quickly never fills the paint list twice', async () => {
+  const paints = [{ name: 'Abaddon Black', paint_type: 'Base', paint_color: '#231f20' }];
+  const { window, $ } = loadPage({
+    respond: async () => { await tick(20); return jsonResponse(200, paints); },
+  });
+  const source = $('source_range_id');
+  for (const range of ['CPS', 'VGC', 'CPS']) {
+    source.value = range;
+    source.dispatchEvent(new window.Event('change'));
+  }
+  await tick(80);
+  assert.equal($('source_paint_list').children.length, 1);
+});
+
+test('the lookup status stops naming a paint once the name changes', async () => {
+  const paints = [{ name: 'Abaddon Black', paint_type: 'Base', paint_color: '#231f20' }];
+  const { window, $ } = loadPage({ respond: () => jsonResponse(200, paints) });
+  const source = $('source_range_id');
+  source.value = 'CPS';
+  source.dispatchEvent(new window.Event('change'));
+  await tick(10);
+  const input = $('source_paint');
+  input.value = 'Abaddon Black';
+  input.dispatchEvent(new window.Event('input'));
+  assert.match($('source-paint-status').textContent, /Using Abaddon Black \(Base\)/);
+  input.value = 'Abaddon Bl';
+  input.dispatchEvent(new window.Event('input'));
+  assert.equal($('source-paint-status').textContent, '1 paint loaded.');
+});

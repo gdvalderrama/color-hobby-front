@@ -239,9 +239,14 @@ function restoreState() {
 
 // "Start from a paint you own": list the paints of a range and use the chosen paint's color.
 let sourcePaints = [];
+let sourceRequestId = 0;
 
 function setSourceStatus(text) {
   sourcePaintStatus.textContent = text;
+}
+
+function loadedText(count) {
+  return `${count} paint${count === 1 ? '' : 's'} loaded.`;
 }
 
 for (const group of rangeSelect.querySelectorAll('optgroup')) {
@@ -250,6 +255,7 @@ for (const group of rangeSelect.querySelectorAll('optgroup')) {
 
 sourceRangeSelect.addEventListener('change', async () => {
   const range = sourceRangeSelect.value;
+  const requestId = ++sourceRequestId;
   sourcePaints = [];
   sourcePaintList.replaceChildren();
   sourcePaintInput.value = '';
@@ -260,7 +266,9 @@ sourceRangeSelect.addEventListener('change', async () => {
   }
   setSourceStatus('Loading paints...');
   const result = await postJson({ paint_range_id: range, list_paints: true });
-  if (sourceRangeSelect.value !== range) return; // The user picked another range meanwhile.
+  // Ignore the answer if the user picked a range again meanwhile, even the same one,
+  // so two answers never fill the list twice.
+  if (requestId !== sourceRequestId) return;
   if (!result.ok || !Array.isArray(result.data)) {
     // An older backend answers 400 because it does not know list_paints.
     setSourceStatus(result.status === 400
@@ -276,7 +284,7 @@ sourceRangeSelect.addEventListener('change', async () => {
   }
   sourcePaintInput.disabled = false;
   sourcePaintInput.placeholder = 'Start typing a paint name';
-  setSourceStatus(`${sourcePaints.length} paints loaded.`);
+  setSourceStatus(loadedText(sourcePaints.length));
 });
 
 sourcePaintInput.addEventListener('input', () => {
@@ -285,7 +293,9 @@ sourcePaintInput.addEventListener('input', () => {
   if (paint && isHex(hex)) {
     setColor(hex);
     validateInput(colorInput);
-    setSourceStatus(`Using ${paint.name} (${hex}).`);
+    setSourceStatus(`Using ${paintLabel(paint)} (${hex}).`);
+  } else {
+    setSourceStatus(loadedText(sourcePaints.length));
   }
 });
 
