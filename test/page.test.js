@@ -167,3 +167,12 @@ test('without a link the last search is restored but not run', async () => {
   assert.equal($('color').value, '#0370b1');
   assert.equal(requests.length, 0);
 });
+
+test('the Content-Security-Policy allows requests to the API host that app.js uses', () => {
+  const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
+  const apiUrl = appJs.match(/const API_URL = '([^']+)'/)[1];
+  const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  const connectSrc = csp.split(';').map(d => d.trim()).find(d => d.startsWith('connect-src'));
+  assert.ok(connectSrc.split(/\s+/).includes(new URL(apiUrl).origin), connectSrc);
+  assert.match(csp, /script-src 'self'(;|$)/);
+});

@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Scripts only from this site; requests only to the color API. vanilla-picker adds a style tag and the swatches use style attributes, so inline styles stay allowed. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com; object-src 'none'; base-uri 'self'; form-action 'none'">
     <meta name="description" content="Find the closest matching paint color across popular ranges like Citadel, Vallejo, Army Painter, Scale75, Reaper, and many more.">
     <meta name="author" content="gdvalderrama">
 
