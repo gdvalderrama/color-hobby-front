@@ -234,9 +234,12 @@ function hasRange(select, id) {
 
 function restoreState() {
   const fromUrl = parseState(new URLSearchParams(window.location.search));
-  const state = fromUrl.range || fromUrl.color ? fromUrl : loadSavedState();
-  if (state.range && hasRange(rangeSelect, state.range)) rangeSelect.value = state.range;
-  if (state.color) setColor(state.color);
+  const saved = loadSavedState();
+  // A value in the URL wins; a value it leaves out comes from the last search.
+  const range = fromUrl.range && hasRange(rangeSelect, fromUrl.range) ? fromUrl.range : saved.range;
+  const color = fromUrl.color || saved.color;
+  if (range && hasRange(rangeSelect, range)) rangeSelect.value = range;
+  if (color) setColor(color);
   // A shared link with both values shows the result straight away.
   if (fromUrl.range && fromUrl.color && rangeSelect.value === fromUrl.range) form.requestSubmit();
 }

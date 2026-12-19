@@ -18,9 +18,10 @@ function jsonResponse(status, body) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
 }
 
-function loadPage({ url = 'https://example.test/', respond }) {
+function loadPage({ url = 'https://example.test/', respond, saved }) {
   const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
+  if (saved) window.localStorage.setItem('color-approximator:last', JSON.stringify(saved));
   const requests = [];
   window.fetch = async (_url, init) => {
     const body = JSON.parse(init.body);
@@ -142,4 +143,27 @@ test('the lookup status stops naming a paint once the name changes', async () =>
   input.value = 'Abaddon Bl';
   input.dispatchEvent(new window.Event('input'));
   assert.equal($('source-paint-status').textContent, '1 paint loaded.');
+});
+
+test('a link with only a color keeps the range from the last search', async () => {
+  const { $, requests } = loadPage({
+    url: 'https://example.test/?color=%23ff0000',
+    saved: { range: 'VGC', color: '#000000' },
+    respond: () => jsonResponse(200, MATCHES),
+  });
+  await tick(10);
+  assert.equal($('paint_range_id').value, 'VGC');
+  assert.equal($('color').value, '#ff0000');
+  assert.equal(requests.length, 0, 'only a link with both values runs the search');
+});
+
+test('without a link the last search is restored but not run', async () => {
+  const { $, requests } = loadPage({
+    saved: { range: 'CPS', color: '#0370b1' },
+    respond: () => jsonResponse(200, MATCHES),
+  });
+  await tick(10);
+  assert.equal($('paint_range_id').value, 'CPS');
+  assert.equal($('color').value, '#0370b1');
+  assert.equal(requests.length, 0);
 });
