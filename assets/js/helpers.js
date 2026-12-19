@@ -64,7 +64,7 @@
       <div class="shrink-0 w-16 h-16 rounded-lg border border-gray-300 shadow-inner" style="background-color:${hex || 'transparent'}" aria-hidden="true"></div>
       <div class="flex-1 min-w-0">
         ${badge}
-        <p class="font-semibold text-gray-800">${escapeHtml(color.name)}</p>
+        <p class="font-semibold text-gray-800 wrap-break-word">${escapeHtml(color.name)}</p>
         ${typeLine}
         <p class="text-sm text-gray-600 flex items-center gap-2">
           Hex: <span class="font-mono font-medium">${hexText}</span>
