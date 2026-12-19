@@ -38,11 +38,11 @@
     const hexText = escapeHtml(color.paint_color);
     const copyButton = hex
       ? `<button type="button" data-copy="${hex}" aria-label="Copy hex code ${hex}"
-            class="text-xs px-2 py-1 bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded transition duration-150">Copy</button>`
+            class="text-xs px-2 py-1 bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-sm transition duration-150">Copy</button>`
       : '';
     return `
-    <div class="flex items-center gap-4 bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-      <div class="flex-shrink-0 w-16 h-16 rounded-lg border border-gray-300 shadow-inner" style="background-color:${hex || 'transparent'}" aria-hidden="true"></div>
+    <div class="flex items-center gap-4 bg-white border border-gray-200 rounded-lg p-4 shadow-xs">
+      <div class="shrink-0 w-16 h-16 rounded-lg border border-gray-300 shadow-inner" style="background-color:${hex || 'transparent'}" aria-hidden="true"></div>
       <div class="flex-1 min-w-0">
         <p class="font-semibold text-gray-800">${escapeHtml(color.name)}</p>
         <p class="text-sm text-gray-600">Type: ${escapeHtml(color.paint_type)}</p>
@@ -58,7 +58,7 @@
   function buildResults(data) {
     const colors = (Array.isArray(data) ? data : [data]).filter(c => c && typeof c === 'object');
     if (colors.length === 0) {
-      return `<div class="bg-gray-100 border border-gray-300 text-gray-700 px-4 py-3 rounded">
+      return `<div class="bg-gray-100 border border-gray-300 text-gray-700 px-4 py-3 rounded-sm">
       No matching paint found in this range.
     </div>`;
     }

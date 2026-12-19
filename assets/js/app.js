@@ -93,7 +93,7 @@ function showAlert(kind, title, message) {
     warning: 'bg-yellow-100 border-yellow-400 text-yellow-800',
     error: 'bg-red-100 border-red-400 text-red-700',
   };
-  showResult(`<div class="${styles[kind]} border px-4 py-3 rounded transition-opacity duration-300" role="alert">
+  showResult(`<div class="${styles[kind]} border px-4 py-3 rounded-sm transition-opacity duration-300" role="alert">
       <strong class="font-bold">${escapeHtml(title)}</strong>
       <span class="block sm:inline">${escapeHtml(message)}</span>
     </div>`);
