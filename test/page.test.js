@@ -1,0 +1,114 @@
+// Runs index.html with its scripts in jsdom and checks the main flows.
+// fetch is replaced by a stub, so no test reaches the real API.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const ROOT = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  .replace(/<script src="[^"]+"><\/script>/g, '');
+const scripts = ['vanilla-picker.min.js', 'helpers.js', 'app.js']
+  .map(f => fs.readFileSync(path.join(ROOT, 'assets/js', f), 'utf8'));
+
+const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
+
+function jsonResponse(status, body) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body };
+}
+
+function loadPage({ url = 'https://example.test/', respond }) {
+  const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true });
+  const { window } = dom;
+  const requests = [];
+  window.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    return respond(body);
+  };
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  window.console.error = () => {};
+  for (const code of scripts) window.eval(code);
+  const $ = id => window.document.getElementById(id);
+  return { window, $, requests };
+}
+
+const MATCHES = [
+  { name: 'Guilliman Blue', paint_type: 'Glaze', paint_color: '#007ac3', difference: 4.01 },
+  { name: 'Ahriman Blue', paint_type: 'Layer', paint_color: '#1f8c9c', difference: 9.2 },
+];
+
+test('submitting an empty form shows the field errors and sends no request', async () => {
+  const { $, requests } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  $('color-form').requestSubmit();
+  await tick();
+  assert.equal(requests.length, 0);
+  assert.equal($('paint_range_id-feedback').classList.contains('hidden'), false);
+  assert.equal($('color-feedback').classList.contains('hidden'), false);
+  assert.match($('result').textContent, /Check the form/);
+});
+
+test('a valid search sends the limit, shows the matches and saves the state', async () => {
+  const { window, $, requests } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  $('paint_range_id').value = 'CPS';
+  $('color').value = '0370B1';
+  $('color-form').requestSubmit();
+  await tick(10);
+  assert.deepEqual(requests, [{ paint_range_id: 'CPS', color: '#0370b1', limit: 3 }]);
+  assert.match($('result').textContent, /Closest matches/);
+  assert.match($('result').textContent, /Guilliman Blue/);
+  assert.match($('result').textContent, /Best match/);
+  assert.equal(new URL(window.location.href).searchParams.get('color'), '#0370b1');
+  assert.deepEqual(JSON.parse(window.localStorage.getItem('color-approximator:last')),
+    { range: 'CPS', color: '#0370b1' });
+});
+
+test('an API error message is shown to the user', async () => {
+  const { $ } = loadPage({ respond: () => jsonResponse(404, { error: "Unknown paint range 'CPS'" }) });
+  $('paint_range_id').value = 'CPS';
+  $('color').value = '#0370b1';
+  $('color-form').requestSubmit();
+  await tick(10);
+  assert.match($('result').textContent, /Unknown paint range 'CPS'/);
+  assert.equal($('color-form').querySelector('button[type="submit"]').disabled, false);
+});
+
+test('a shared link fills the form and runs the search', async () => {
+  const { $, requests } = loadPage({
+    url: 'https://example.test/?range=VGC&color=%23ff0000',
+    respond: () => jsonResponse(200, MATCHES[0]),
+  });
+  await tick(10);
+  assert.equal($('paint_range_id').value, 'VGC');
+  assert.equal($('color').value, '#ff0000');
+  assert.equal(requests.length, 1);
+  assert.match($('result').textContent, /Closest match:/);
+});
+
+test('choosing a paint you own fills in its color', async () => {
+  const paints = [{ name: 'Abaddon Black', paint_type: 'Base', paint_color: '#231f20' }];
+  const { $, requests } = loadPage({ respond: body => jsonResponse(200, body.list_paints ? paints : MATCHES) });
+  const source = $('source_range_id');
+  assert.ok(source.querySelector('option[value="CPS"]'), 'the source list copies the ranges');
+  source.value = 'CPS';
+  source.dispatchEvent(new source.ownerDocument.defaultView.Event('change'));
+  await tick(10);
+  assert.deepEqual(requests[0], { paint_range_id: 'CPS', list_paints: true });
+  assert.equal($('source_paint').disabled, false);
+  $('source_paint').value = 'abaddon black';
+  $('source_paint').dispatchEvent(new source.ownerDocument.defaultView.Event('input'));
+  assert.equal($('color').value, '#231f20');
+});
+
+test('paint lookup explains when the backend does not support it yet', async () => {
+  const { $ } = loadPage({
+    respond: () => jsonResponse(400, { error: 'Missing required fields: color and paint_range_id' }),
+  });
+  const source = $('source_range_id');
+  source.value = 'CPS';
+  source.dispatchEvent(new source.ownerDocument.defaultView.Event('change'));
+  await tick(10);
+  assert.match($('source-paint-status').textContent, /not available yet/);
+  assert.equal($('source_paint').disabled, true);
+});
