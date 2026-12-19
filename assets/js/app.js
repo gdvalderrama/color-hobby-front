@@ -20,13 +20,17 @@ const sourcePaintInput = document.getElementById('source_paint');
 const sourcePaintList = document.getElementById('source_paint_list');
 const sourcePaintStatus = document.getElementById('source-paint-status');
 
-// Initialize Vanilla Picker
+// Initialize Vanilla Picker. On narrow screens the popup opens below the
+// button, because to the right it goes past the screen edge.
+const narrowScreen = window.matchMedia('(max-width: 639px)');
 const picker = new Picker({
   parent: colorPickerButton,
   color: colorInput.value || '#0370b1',
   alpha: false,
   editor: false,
+  popup: narrowScreen.matches ? 'bottom' : 'right',
 });
+narrowScreen.addEventListener('change', e => picker.setOptions({ popup: e.matches ? 'bottom' : 'right' }));
 
 selectedColorPreview.addEventListener('click', () => picker.show());
 
