@@ -1,10 +1,17 @@
 {
   "name": "color-hobby-front",
   "version": "1.0.0",
+  "private": true,
   "description": "Front for the color hobby lambda",
-  "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify",
+    "watch:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --watch",
+    "check:css": "npm run build:css && git diff --exit-code -- assets/css/tailwind.min.css",
+    "check:js": "node --check assets/js/app.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "repository": {
     "type": "git",

@@ -15,12 +15,14 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 
 The CSS is built with [Tailwind CSS](https://tailwindcss.com/) and purged to only include used classes.
 
-After making changes to `index.html` or `assets/js/app.js`, rebuild the stylesheet:
+After making changes to `index.html` or `assets/js/`, rebuild the stylesheet and commit the result:
 
 ```bash
 npm install
-npx tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify
+npm run build:css   # or `npm run watch:css` while you work
 ```
+
+`npm run check:css` rebuilds the stylesheet and fails if the committed file is out of date. `npm test` runs the unit tests.
 
 To test locally, serve the project with any static file server (opening `index.html` directly won't work due to browser CORS restrictions on `fetch`):
 
