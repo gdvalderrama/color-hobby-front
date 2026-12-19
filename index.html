@@ -44,10 +44,27 @@
           <p class="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded-sm mb-6">This page needs JavaScript to find colors.</p>
         </noscript>
         <form id="color-form" novalidate class="space-y-6">
+          <details id="source-paint" class="border border-gray-200 rounded-sm p-4">
+            <summary class="cursor-pointer text-gray-700 text-sm font-semibold">Start from a paint you own</summary>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
+              <div>
+                <label for="source_range_id" class="block text-gray-700 text-sm font-semibold mb-2">Its paint range</label>
+                <select id="source_range_id" class="block w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 rounded-sm leading-tight focus:outline-hidden focus:bg-white focus:border-blue-500">
+                  <option value="" selected>Choose a paint range...</option>
+                </select>
+              </div>
+              <div>
+                <label for="source_paint" class="block text-gray-700 text-sm font-semibold mb-2">Paint name</label>
+                <input type="text" id="source_paint" list="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="bg-white shadow-sm border border-gray-200 rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100">
+                <datalist id="source_paint_list"></datalist>
+                <p id="source-paint-status" class="text-gray-600 text-xs mt-1" aria-live="polite"></p>
+              </div>
+            </div>
+          </details>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             <div>
-              <label for="paint_range_id" class="block text-gray-700 text-sm font-semibold mb-2">Paint Range</label>
+              <label for="paint_range_id" class="block text-gray-700 text-sm font-semibold mb-2">Find a match in</label>
               <div class="relative">
                 <select id="paint_range_id" name="paint_range_id" aria-describedby="paint_range_id-feedback" class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded-sm leading-tight focus:outline-hidden focus:bg-white focus:border-blue-500 transition duration-200 ease-in-out hover:border-gray-400" required>
                   <option value="" disabled selected>Choose a paint range...</option>

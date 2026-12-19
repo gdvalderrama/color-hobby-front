@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  isHex, normalizeHex, escapeHtml, formatDifference, buildColorCard, buildResults,
+  isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
+  buildColorCard, buildResults, findPaintByName, parseState,
 } = require('../assets/js/helpers.js');
 
 test('isHex accepts only #RRGGBB', () => {
@@ -55,4 +56,40 @@ test('buildResults handles one result, many results and no results', () => {
   assert.match(buildResults([one, one]), /Closest matches:/);
   assert.match(buildResults([]), /No matching paint found/);
   assert.match(buildResults(null), /No matching paint found/);
+});
+
+test('buildColorCard accepts 3-digit hex codes from the API', () => {
+  const html = buildColorCard({ name: 'Red', paint_color: '#F00', difference: 1 });
+  assert.match(html, /background-color:#ff0000/);
+  assert.match(html, /data-copy="#ff0000"/);
+});
+
+test('buildResults marks only the first card as the best match', () => {
+  const one = { name: 'A', paint_color: '#000000', difference: 1 };
+  assert.equal(buildResults([one, one, one]).match(/Best match/g).length, 1);
+  assert.doesNotMatch(buildResults(one), /Best match/);
+});
+
+test('describeDifference gives a plain reading of the score', () => {
+  assert.equal(describeDifference(0.5), 'Looks the same');
+  assert.equal(describeDifference(1.5), 'Very close');
+  assert.equal(describeDifference(4), 'Close');
+  assert.equal(describeDifference(7), 'Noticeably different');
+  assert.equal(describeDifference(20), 'Clearly different');
+  assert.equal(describeDifference('x'), '');
+});
+
+test('findPaintByName ignores case and spaces', () => {
+  const paints = [{ name: 'Guilliman Blue' }, { name: 'Abaddon Black' }];
+  assert.equal(findPaintByName(paints, ' guilliman blue ').name, 'Guilliman Blue');
+  assert.equal(findPaintByName(paints, 'Guilliman'), null);
+  assert.equal(findPaintByName(null, 'x'), null);
+});
+
+test('parseState reads URL parameters and saved objects and drops bad values', () => {
+  assert.deepEqual(parseState(new URLSearchParams('range=cps&color=%230370B1')),
+    { range: 'CPS', color: '#0370b1' });
+  assert.deepEqual(parseState({ range: 'VGC', color: 'abc' }), { range: 'VGC', color: '#aabbcc' });
+  assert.deepEqual(parseState({ range: '<script>', color: 'blue' }), { range: '', color: '' });
+  assert.deepEqual(parseState(null), { range: '', color: '' });
 });

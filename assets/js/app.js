@@ -1,8 +1,12 @@
 const API_URL = 'https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com/get_closest_color';
 const REQUEST_TIMEOUT_MS = 15000;
 const EMPTY_PREVIEW_COLOR = '#cccccc';
+const MATCH_LIMIT = 3;
+const STORAGE_KEY = 'color-approximator:last';
 
-const { isHex, normalizeHex, escapeHtml, buildResults } = window.ColorHelpers;
+const {
+  isHex, normalizeHex, escapeHtml, buildResults, findPaintByName, parseState,
+} = window.ColorHelpers;
 
 const colorInput = document.getElementById('color');
 const colorPickerButton = document.getElementById('color-picker-button');
@@ -11,6 +15,10 @@ const form = document.getElementById('color-form');
 const submitButton = form.querySelector('button[type="submit"]');
 const resultDiv = document.getElementById('result');
 const rangeSelect = document.getElementById('paint_range_id');
+const sourceRangeSelect = document.getElementById('source_range_id');
+const sourcePaintInput = document.getElementById('source_paint');
+const sourcePaintList = document.getElementById('source_paint_list');
+const sourcePaintStatus = document.getElementById('source-paint-status');
 
 // Initialize Vanilla Picker
 const picker = new Picker({
@@ -22,18 +30,19 @@ const picker = new Picker({
 
 selectedColorPreview.addEventListener('click', () => picker.show());
 
-function setColor(hex) {
+function setColor(hex, { fromPicker = false } = {}) {
   colorInput.value = hex;
   selectedColorPreview.style.backgroundColor = hex;
+  if (!fromPicker) picker.setColor(hex, true);
 }
 
 picker.onDone = function (color) {
-  setColor(color.hex.substring(0, 7));
+  setColor(color.hex.substring(0, 7), { fromPicker: true });
   validateInput(colorInput);
 };
 
 picker.onChange = function (color) {
-  setColor(color.hex.substring(0, 7));
+  setColor(color.hex.substring(0, 7), { fromPicker: true });
 };
 
 // Live update color preview when typing in hex code
@@ -115,6 +124,32 @@ resultDiv.addEventListener('click', event => {
   navigator.clipboard.writeText(text).then(() => done('Copied!'), () => done('Copy failed'));
 });
 
+// Sends a POST to the API with a timeout. Returns { ok, data } or { ok: false, status, message }.
+async function postJson(body) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return { ok: false, status: response.status, message: await readErrorMessage(response) };
+    }
+    return { ok: true, data: await response.json() };
+  } catch (err) {
+    console.error(err);
+    const message = err.name === 'AbortError'
+      ? 'The request took too long. Please try again.'
+      : 'Could not reach the server. Check your connection and try again.';
+    return { ok: false, status: 0, message };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function readErrorMessage(response) {
   try {
     const body = await response.json();
@@ -153,33 +188,105 @@ form.addEventListener('submit', async event => {
   </div>`);
   setLoading(true);
 
-  const payload = Object.fromEntries(new FormData(form));
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const range = rangeSelect.value;
+  const color = colorInput.value;
+  const result = await postJson({ paint_range_id: range, color, limit: MATCH_LIMIT });
+  setLoading(false);
 
+  if (!result.ok) {
+    showAlert('error', 'Something went wrong.', result.message);
+    return;
+  }
+
+  showResult(buildResults(result.data));
+  resultDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  saveState(range, color);
+});
+
+// Remember the last search and put it in the URL so it can be shared.
+function saveState(range, color) {
   try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ range, color }));
+  } catch {
+    // Storage can be blocked (private mode); the URL still works.
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.set('range', range);
+  url.searchParams.set('color', color);
+  history.replaceState(null, '', url);
+}
 
-    if (!response.ok) {
-      showAlert('error', 'Something went wrong.', await readErrorMessage(response));
-      return;
-    }
+function loadSavedState() {
+  try {
+    return parseState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
+  } catch {
+    return parseState(null);
+  }
+}
 
-    showResult(buildResults(await response.json()));
-    resultDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  } catch (err) {
-    console.error(err);
-    const message = err.name === 'AbortError'
-      ? 'The request took too long. Please try again.'
-      : 'Could not reach the server. Check your connection and try again.';
-    showAlert('error', 'Something went wrong.', message);
-  } finally {
-    clearTimeout(timeout);
-    setLoading(false);
+function hasRange(select, id) {
+  return [...select.options].some(o => o.value === id && !o.disabled);
+}
+
+function restoreState() {
+  const fromUrl = parseState(new URLSearchParams(window.location.search));
+  const state = fromUrl.range || fromUrl.color ? fromUrl : loadSavedState();
+  if (state.range && hasRange(rangeSelect, state.range)) rangeSelect.value = state.range;
+  if (state.color) setColor(state.color);
+  // A shared link with both values shows the result straight away.
+  if (fromUrl.range && fromUrl.color && rangeSelect.value === fromUrl.range) form.requestSubmit();
+}
+
+// "Start from a paint you own": list the paints of a range and use the chosen paint's color.
+let sourcePaints = [];
+
+function setSourceStatus(text) {
+  sourcePaintStatus.textContent = text;
+}
+
+for (const group of rangeSelect.querySelectorAll('optgroup')) {
+  sourceRangeSelect.appendChild(group.cloneNode(true));
+}
+
+sourceRangeSelect.addEventListener('change', async () => {
+  const range = sourceRangeSelect.value;
+  sourcePaints = [];
+  sourcePaintList.replaceChildren();
+  sourcePaintInput.value = '';
+  sourcePaintInput.disabled = true;
+  if (!range) {
+    setSourceStatus('');
+    return;
+  }
+  setSourceStatus('Loading paints...');
+  const result = await postJson({ paint_range_id: range, list_paints: true });
+  if (sourceRangeSelect.value !== range) return; // The user picked another range meanwhile.
+  if (!result.ok || !Array.isArray(result.data)) {
+    // An older backend answers 400 because it does not know list_paints.
+    setSourceStatus(result.status === 400
+      ? 'Paint lookup is not available yet. Enter the hex code instead.'
+      : `Could not load the paints: ${result.message || 'unexpected answer.'}`);
+    return;
+  }
+  sourcePaints = result.data;
+  for (const paint of sourcePaints) {
+    const option = document.createElement('option');
+    option.value = paint.name;
+    sourcePaintList.appendChild(option);
+  }
+  sourcePaintInput.disabled = false;
+  sourcePaintInput.placeholder = 'Start typing a paint name';
+  setSourceStatus(`${sourcePaints.length} paints loaded.`);
+});
+
+sourcePaintInput.addEventListener('input', () => {
+  const paint = findPaintByName(sourcePaints, sourcePaintInput.value);
+  const hex = paint && normalizeHex(paint.paint_color);
+  if (paint && isHex(hex)) {
+    setColor(hex);
+    validateInput(colorInput);
+    setSourceStatus(`Using ${paint.name} (${hex}).`);
   }
 });
+
+restoreState();

@@ -2,6 +2,7 @@
 // in Node for the unit tests in test/.
 (function (root) {
   const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+  const RANGE_ID_RE = /^[A-Z0-9]{2,5}$/;
 
   function isHex(value) {
     return HEX_RE.test(String(value ?? ''));
@@ -32,25 +33,45 @@
     return typeof value === 'number' ? value.toFixed(2) : escapeHtml(value);
   }
 
-  function buildColorCard(color) {
-    // Only a valid hex goes into the style attribute.
-    const hex = isHex(color.paint_color) ? color.paint_color : '';
-    const hexText = escapeHtml(color.paint_color);
+  // Plain-language reading of a CIEDE2000 difference (the backend's metric).
+  function describeDifference(value) {
+    if (typeof value !== 'number') return '';
+    if (value < 1) return 'Looks the same';
+    if (value < 2) return 'Very close';
+    if (value < 5) return 'Close';
+    if (value < 10) return 'Noticeably different';
+    return 'Clearly different';
+  }
+
+  // rank is the position in a list of several matches, or -1 for a single match.
+  function buildColorCard(color, rank = -1) {
+    // The API can return 3-digit hex codes. Only a valid hex goes into attributes.
+    const normalized = normalizeHex(color.paint_color);
+    const hex = isHex(normalized) ? normalized : '';
+    const hexText = escapeHtml(hex || color.paint_color);
     const copyButton = hex
       ? `<button type="button" data-copy="${hex}" aria-label="Copy hex code ${hex}"
             class="text-xs px-2 py-1 bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-sm transition duration-150">Copy</button>`
       : '';
+    const badge = rank === 0
+      ? '<span class="text-xs font-semibold uppercase tracking-wide text-blue-700">Best match</span>'
+      : '';
+    const hint = describeDifference(color.difference);
     return `
-    <div class="flex items-center gap-4 bg-white border border-gray-200 rounded-lg p-4 shadow-xs">
+    <div class="flex items-center gap-4 bg-white border ${rank === 0 ? 'border-blue-300' : 'border-gray-200'} rounded-lg p-4 shadow-xs">
       <div class="shrink-0 w-16 h-16 rounded-lg border border-gray-300 shadow-inner" style="background-color:${hex || 'transparent'}" aria-hidden="true"></div>
       <div class="flex-1 min-w-0">
+        ${badge}
         <p class="font-semibold text-gray-800">${escapeHtml(color.name)}</p>
         <p class="text-sm text-gray-600">Type: ${escapeHtml(color.paint_type)}</p>
         <p class="text-sm text-gray-600 flex items-center gap-2">
           Hex: <span class="font-mono font-medium">${hexText}</span>
           ${copyButton}
         </p>
-        <p class="text-sm text-gray-600">Difference score: <span class="font-medium">${formatDifference(color.difference)}</span></p>
+        <p class="text-sm text-gray-600">
+          <abbr title="CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye." class="cursor-help">Difference</abbr>:
+          <span class="font-medium">${formatDifference(color.difference)}</span>${hint ? ` (${hint})` : ''}
+        </p>
       </div>
     </div>`;
   }
@@ -64,11 +85,33 @@
     }
     return `<div class="transition-opacity duration-300">
       <h2 class="text-gray-700 font-semibold mb-3">Closest match${colors.length > 1 ? 'es' : ''}:</h2>
-      <div class="space-y-3">${colors.map(buildColorCard).join('')}</div>
+      <div class="space-y-3">${colors.map((c, i) => buildColorCard(c, colors.length > 1 ? i : -1)).join('')}</div>
     </div>`;
   }
 
-  const api = { isHex, normalizeHex, escapeHtml, formatDifference, buildColorCard, buildResults };
+  // Finds a paint by name, ignoring case and surrounding spaces.
+  function findPaintByName(paints, name) {
+    const wanted = String(name ?? '').trim().toLowerCase();
+    if (!wanted || !Array.isArray(paints)) return null;
+    return paints.find(p => String(p?.name ?? '').trim().toLowerCase() === wanted) || null;
+  }
+
+  // Reads the range and color from URL parameters (for shared links) or a
+  // saved object (from localStorage). Invalid values are dropped.
+  function parseState(source) {
+    const get = key => (typeof source?.get === 'function' ? source.get(key) : source?.[key]);
+    const range = String(get('range') ?? '').trim().toUpperCase();
+    const color = normalizeHex(get('color'));
+    return {
+      range: RANGE_ID_RE.test(range) ? range : '',
+      color: isHex(color) ? color : '',
+    };
+  }
+
+  const api = {
+    isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
+    buildColorCard, buildResults, findPaintByName, parseState,
+  };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   } else {
