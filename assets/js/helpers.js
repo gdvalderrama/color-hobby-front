@@ -57,19 +57,21 @@
       ? '<span class="text-xs font-semibold uppercase tracking-wide text-blue-700">Best match</span>'
       : '';
     const hint = describeDifference(color.difference);
+    const type = String(color.paint_type ?? '').trim();
+    const typeLine = type ? `<p class="text-sm text-gray-600">Type: ${escapeHtml(type)}</p>` : '';
     return `
     <div class="flex items-center gap-4 bg-white border ${rank === 0 ? 'border-blue-300' : 'border-gray-200'} rounded-lg p-4 shadow-xs">
       <div class="shrink-0 w-16 h-16 rounded-lg border border-gray-300 shadow-inner" style="background-color:${hex || 'transparent'}" aria-hidden="true"></div>
       <div class="flex-1 min-w-0">
         ${badge}
         <p class="font-semibold text-gray-800">${escapeHtml(color.name)}</p>
-        <p class="text-sm text-gray-600">Type: ${escapeHtml(color.paint_type)}</p>
+        ${typeLine}
         <p class="text-sm text-gray-600 flex items-center gap-2">
           Hex: <span class="font-mono font-medium">${hexText}</span>
           ${copyButton}
         </p>
         <p class="text-sm text-gray-600">
-          <abbr title="CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye." class="cursor-help">Difference</abbr>:
+          Difference:
           <span class="font-medium">${formatDifference(color.difference)}</span>${hint ? ` (${hint})` : ''}
         </p>
       </div>
@@ -86,6 +88,7 @@
     return `<div class="transition-opacity duration-300">
       <h2 class="text-gray-700 font-semibold mb-3">Closest match${colors.length > 1 ? 'es' : ''}:</h2>
       <div class="space-y-3">${colors.map((c, i) => buildColorCard(c, colors.length > 1 ? i : -1)).join('')}</div>
+      <p class="text-xs text-gray-600 mt-3">The difference is the CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye.</p>
     </div>`;
   }
 

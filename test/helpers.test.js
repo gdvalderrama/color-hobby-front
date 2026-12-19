@@ -104,3 +104,13 @@ test('parseState reads URL parameters and saved objects and drops bad values', (
   assert.deepEqual(parseState({ range: '<script>', color: 'blue' }), { range: '', color: '' });
   assert.deepEqual(parseState(null), { range: '', color: '' });
 });
+
+test('buildColorCard leaves out the type line when the API sends no type', () => {
+  assert.doesNotMatch(buildColorCard({ name: 'A', paint_color: '#000000', paint_type: null }), /Type:/);
+  assert.match(buildColorCard({ name: 'A', paint_color: '#000000', paint_type: 'Base' }), /Type: Base/);
+});
+
+test('buildResults explains the difference score in visible text', () => {
+  assert.match(buildResults({ name: 'A', paint_color: '#000000', difference: 1 }), /CIEDE2000/);
+  assert.doesNotMatch(buildResults({ name: 'A', paint_color: '#000000', difference: 1 }), /<abbr/);
+});
