@@ -17,7 +17,7 @@ The backend lives in the separate `color-hobby` repository. The top three matche
 
 ## Development
 
-The CSS is built with [Tailwind CSS](https://tailwindcss.com/) and purged to only include used classes.
+The CSS is built with [Tailwind CSS](https://tailwindcss.com/) v4 and only includes the classes the page uses. Tailwind scans only the files listed with `@source` in `assets/css/tailwind.input.css`; add a line there when you add a new HTML or JS file.
 
 After making changes to `index.html` or `assets/js/`, rebuild the stylesheet and commit the result:
 
@@ -28,11 +28,13 @@ npm run build:css   # or `npm run watch:css` while you work
 
 `npm run check:css` rebuilds the stylesheet and fails if the committed file is out of date. `npm test` runs the unit tests and the page tests (jsdom, with a stubbed API).
 
-To test locally, serve the project with any static file server (opening `index.html` directly won't work due to browser CORS restrictions on `fetch`):
+To test locally, serve the project with any static file server:
 
 ```bash
 npx serve .
 ```
+
+The page has a Content-Security-Policy in a meta tag in `index.html`. If the API URL in `assets/js/app.js` changes, update `connect-src` in that policy too (a test checks that they match).
 
 ## Deployment
 
