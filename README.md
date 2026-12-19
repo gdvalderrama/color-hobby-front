@@ -8,11 +8,12 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 
 - Pick one of 62 paint ranges from brands like Citadel, Vallejo, The Army Painter, AK Interactive, Scale75, Monument Hobbies and Reaper
 - Enter a hex color code (`#0370b1`, `0370b1` or `#037`) or use the built-in color picker
-- Displays the closest matching paint with a color swatch and copy-to-clipboard for the hex code
-- Supports multiple closest-match results if the API returns an array
+- Or start from a paint you own: pick its range and name, and the form uses its color
+- Shows the three closest paints with a swatch, a copy button for the hex code, and the CIEDE2000 difference in words
+- Remembers the last search, and puts it in the URL so you can share a link to it
 - Shows the API's error message, for example for an unknown range
 
-The backend lives in the separate `color-hobby` repository.
+The backend lives in the separate `color-hobby` repository. The top three matches and the paint lookup need its `limit` and `list_paints` request fields. With an older backend the page shows one match, and the paint lookup says it is not available yet.
 
 ## Development
 
@@ -25,7 +26,7 @@ npm install
 npm run build:css   # or `npm run watch:css` while you work
 ```
 
-`npm run check:css` rebuilds the stylesheet and fails if the committed file is out of date. `npm test` runs the unit tests.
+`npm run check:css` rebuilds the stylesheet and fails if the committed file is out of date. `npm test` runs the unit tests and the page tests (jsdom, with a stubbed API).
 
 To test locally, serve the project with any static file server (opening `index.html` directly won't work due to browser CORS restrictions on `fetch`):
 
