@@ -28,7 +28,7 @@
 
   <body class="bg-gray-100 font-sans leading-normal tracking-normal antialiased">
 
-    <main class="container mx-auto max-w-4xl mt-10 p-4 sm:p-0">
+    <main class="container mx-auto max-w-4xl mt-10 p-4">
       <div class="bg-gray-800 text-gray-100 px-6 py-8 rounded-lg shadow-xl text-center transition-all duration-200 ease-in-out">
         <h1 class="text-5xl font-extrabold mb-4">Color Approximator</h1>
         <p class="text-xl mb-3">
@@ -40,13 +40,13 @@
       </div>
 
       <div class="bg-white p-8 rounded-lg shadow-xl mt-8 transition-all duration-200 ease-in-out">
-        <form id="color-form" method="POST" action="https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com/get_closest_color" class="space-y-6">
+        <form id="color-form" novalidate method="POST" action="https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com/get_closest_color" class="space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             <div>
               <label for="paint_range_id" class="block text-gray-700 text-sm font-semibold mb-2">Paint Range</label>
               <div class="relative">
-                <select id="paint_range_id" name="paint_range_id" class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-white focus:border-blue-500 transition duration-200 ease-in-out hover:border-gray-400" required>
+                <select id="paint_range_id" name="paint_range_id" aria-describedby="paint_range_id-feedback" class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-white focus:border-blue-500 transition duration-200 ease-in-out hover:border-gray-400" required>
                   <option value="" disabled selected>Choose a paint range...</option>
 
                   <optgroup label="AK Interactive">
@@ -132,22 +132,22 @@
                   <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
                 </div>
               </div>
-              <p class="text-red-500 text-xs italic mt-1 hidden transition-opacity duration-300" id="range-feedback">
+              <p class="text-red-600 text-xs italic mt-1 hidden transition-opacity duration-300" id="paint_range_id-feedback">
                 Please select a paint range.
               </p>
             </div>
 
             <div>
               <label for="color" class="block text-gray-700 text-sm font-semibold mb-2">Color (hex code)</label>
-              <input type="text" id="color" name="color" placeholder="#0370b1" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:shadow-md" value="" required pattern="#[0-9a-fA-F]{6}">
-              <p class="text-red-500 text-xs italic mt-1 hidden transition-opacity duration-300" id="color-feedback">
+              <input type="text" id="color" name="color" placeholder="#0370b1" autocomplete="off" spellcheck="false" aria-describedby="color-feedback" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:shadow-md" value="" required pattern="#[0-9a-fA-F]{6}">
+              <p class="text-red-600 text-xs italic mt-1 hidden transition-opacity duration-300" id="color-feedback">
                 Please enter a valid 6-digit hex code (e.g., #RRGGBB).
               </p>
               <div class="flex items-center mt-2">
                 <button type="button" id="color-picker-button" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded text-sm transition duration-200 ease-in-out">
                   Use color picker
                 </button>
-                <div id="selected-color-preview" class="w-8 h-8 rounded-full ml-3 border border-gray-300 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out hover:scale-110" style="background-color: #0370b1;" title="Click to open color picker"></div>
+                <button type="button" id="selected-color-preview" class="w-8 h-8 rounded-full ml-3 border border-gray-300 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out hover:scale-110" style="background-color: #0370b1;" title="Open color picker" aria-label="Open color picker"></button>
               </div>
             </div>
 
@@ -160,8 +160,7 @@
           </div>
         </form>
 
-        <div id="result" class="mt-8 transition-opacity duration-300 ease-in-out">
-          </div>
+        <div id="result" class="mt-8 transition-opacity duration-300 ease-in-out" aria-live="polite"></div>
 
       </div>
 
