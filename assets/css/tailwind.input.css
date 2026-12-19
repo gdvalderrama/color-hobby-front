@@ -1,4 +1,9 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
+
+/* Scan only the page and its scripts, not the README, tests or node_modules. */
+@source '../../index.html';
+@source '../js/app.js';
+@source '../js/helpers.js';
 
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,

@@ -12,7 +12,7 @@
     <meta property="og:description" content="Find the closest matching paint color across popular ranges like Citadel, Vallejo, Army Painter, Scale75, Reaper, and many more.">
     <meta property="og:url" content="https://guiomar.xyz/color-hobby-front/">
     <meta property="og:image" content="https://guiomar.xyz/color-hobby-front/assets/icon.png">
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Color Approximator">
     <meta name="twitter:description" content="Find the closest matching paint color across popular ranges like Citadel, Vallejo, Army Painter, Scale75, Reaper, and many more.">
     <meta name="twitter:image" content="https://guiomar.xyz/color-hobby-front/assets/icon.png">
@@ -22,25 +22,28 @@
     <link rel="stylesheet" href="assets/css/tailwind.min.css">
 
     <link rel="icon" href="assets/icon.png">
-    <meta name="theme-color" content="#7952b3">
+    <meta name="theme-color" content="#1f2937">
 
   </head>
 
   <body class="bg-gray-100 font-sans leading-normal tracking-normal antialiased">
 
-    <main class="container mx-auto max-w-4xl mt-10 p-4">
-      <div class="bg-gray-800 text-gray-100 px-6 py-8 rounded-lg shadow-xl text-center transition-all duration-200 ease-in-out">
-        <h1 class="text-5xl font-extrabold mb-4">Color Approximator</h1>
-        <p class="text-xl mb-3">
+    <main class="container mx-auto max-w-4xl mt-4 sm:mt-10 p-4">
+      <div class="bg-gray-800 text-gray-100 px-6 py-6 sm:py-8 rounded-lg shadow-xl text-center transition-all duration-200 ease-in-out">
+        <h1 class="text-3xl sm:text-5xl font-extrabold mb-3 sm:mb-4">Color Approximator</h1>
+        <p class="text-base sm:text-xl mb-2 sm:mb-3">
           Quickly find the closest color in a different paint range.
         </p>
-        <p class="text-lg">
+        <p class="hidden sm:block text-lg">
           Choose between popular ranges like Citadel, Vallejo, Army Painter, Scale75, Reaper, and many more.
         </p>
       </div>
 
-      <div class="bg-white p-8 rounded-lg shadow-xl mt-8 transition-all duration-200 ease-in-out">
-        <form id="color-form" novalidate method="POST" action="https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com/get_closest_color" class="space-y-6">
+      <div class="bg-white p-5 sm:p-8 rounded-lg shadow-xl mt-4 sm:mt-8 transition-all duration-200 ease-in-out">
+        <noscript>
+          <p class="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded-sm mb-6">This page needs JavaScript to find colors.</p>
+        </noscript>
+        <form id="color-form" novalidate class="space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             <div>
@@ -154,7 +157,7 @@
                 <button type="button" id="color-picker-button" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-sm text-sm transition duration-200 ease-in-out">
                   Use color picker
                 </button>
-                <button type="button" id="selected-color-preview" class="w-8 h-8 rounded-full ml-3 border border-gray-300 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out hover:scale-110" style="background-color: #0370b1;" title="Open color picker" aria-label="Open color picker"></button>
+                <button type="button" id="selected-color-preview" class="w-8 h-8 rounded-full ml-3 border border-gray-300 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out hover:scale-110" style="background-color: #cccccc;" title="Open color picker" aria-label="Open color picker"></button>
               </div>
             </div>
 
