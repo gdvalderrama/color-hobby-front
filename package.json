@@ -7,7 +7,7 @@
     "build:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify",
     "watch:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --watch",
     "check:css": "npm run build:css && git diff --exit-code -- assets/css/tailwind.min.css",
-    "check:js": "node --check assets/js/app.js",
+    "check:js": "node --check assets/js/app.js && node --check assets/js/helpers.js",
     "test": "node --test"
   },
   "engines": {
