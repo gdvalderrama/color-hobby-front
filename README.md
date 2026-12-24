@@ -13,7 +13,7 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 - Remembers the last search, and puts it in the URL so you can share a link to it
 - Shows the API's error message, for example for an unknown range
 
-The backend lives in the separate `color-hobby` repository. The top three matches and the paint lookup need its `limit` and `list_paints` request fields. With an older backend the page shows one match, and the paint lookup says it is not available yet.
+The backend lives in the separate `color-hobby` repository. The top three matches use its `limit` request field. The paint lookup needs its `list_paints` field ([color-hobby#8](https://github.com/gdvalderrama/color-hobby/pull/8)). Until that is deployed, the paint lookup says it is not available yet.
 
 ## Development
 
