@@ -6,7 +6,7 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 
 ## Features
 
-- Pick a paint range (Citadel, Vallejo Model, Vallejo Game, AK)
+- Pick one of 62 paint ranges. The list comes from the API (`GET /paint_ranges`), with the options in `index.html` as the fallback
 - Enter any hex color code or use the built-in color picker
 - Displays the closest matching paint with a color swatch and copy-to-clipboard for the hex code
 - Supports multiple closest-match results if the API returns an array

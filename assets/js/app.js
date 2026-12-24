@@ -1,4 +1,6 @@
-const API_URL = 'https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com/get_closest_color';
+const API_BASE = 'https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com';
+const API_URL = `${API_BASE}/get_closest_color`;
+const PAINT_RANGES_URL = `${API_BASE}/paint_ranges`;
 
 const colorInput = document.getElementById('color');
 const colorPickerButton = document.getElementById('color-picker-button');
@@ -63,6 +65,38 @@ function validateInput(inputElement) {
     return true;
   }
 }
+
+// Replace the paint range options with the list from the API, grouped by brand.
+// The options in index.html stay as the fallback if the request fails.
+async function loadPaintRanges() {
+  try {
+    const response = await fetch(PAINT_RANGES_URL);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { paint_ranges: ranges } = await response.json();
+    if (!Array.isArray(ranges) || ranges.length === 0) throw new Error('No paint ranges');
+
+    const selected = rangeSelect.value;
+    const placeholder = rangeSelect.querySelector('option[value=""]');
+    const groups = new Map();
+    for (const range of ranges) {
+      if (!groups.has(range.brand)) {
+        const group = document.createElement('optgroup');
+        group.label = range.brand;
+        groups.set(range.brand, group);
+      }
+      const option = document.createElement('option');
+      option.value = range.id;
+      option.textContent = range.name;
+      groups.get(range.brand).appendChild(option);
+    }
+    rangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups.values());
+    if (ranges.some(range => range.id === selected)) rangeSelect.value = selected;
+  } catch (err) {
+    console.warn('Could not load paint ranges, using the built-in list', err);
+  }
+}
+
+loadPaintRanges();
 
 colorInput.addEventListener('blur', () => validateInput(colorInput));
 rangeSelect.addEventListener('blur', () => validateInput(rangeSelect));
