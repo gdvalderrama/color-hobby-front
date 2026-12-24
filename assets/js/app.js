@@ -1,4 +1,6 @@
-const API_URL = 'https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com/get_closest_color';
+const API_BASE = 'https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com';
+const API_URL = `${API_BASE}/get_closest_color`;
+const PAINT_RANGES_URL = `${API_BASE}/paint_ranges`;
 const REQUEST_TIMEOUT_MS = 15000;
 const EMPTY_PREVIEW_COLOR = '#cccccc';
 const MATCH_LIMIT = 3;
@@ -256,9 +258,16 @@ function loadedText(count) {
   return `${count} paint${count === 1 ? '' : 's'} loaded.`;
 }
 
-for (const group of rangeSelect.querySelectorAll('optgroup')) {
-  sourceRangeSelect.appendChild(group.cloneNode(true));
+// The source select offers the same ranges as the target select.
+function copyRangesToSource() {
+  const selected = sourceRangeSelect.value;
+  const placeholder = sourceRangeSelect.querySelector('option[value=""]');
+  const groups = [...rangeSelect.querySelectorAll('optgroup')].map(g => g.cloneNode(true));
+  sourceRangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups);
+  if (hasRange(sourceRangeSelect, selected)) sourceRangeSelect.value = selected;
 }
+
+copyRangesToSource();
 
 sourceRangeSelect.addEventListener('change', async () => {
   const range = sourceRangeSelect.value;
@@ -306,4 +315,39 @@ sourcePaintInput.addEventListener('input', () => {
   }
 });
 
+// Replace the paint range options with the list from the API, grouped by brand.
+// The options in index.html stay as the fallback if the request fails.
+async function loadPaintRanges() {
+  try {
+    const response = await fetch(PAINT_RANGES_URL);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { paint_ranges: ranges } = await response.json();
+    if (!Array.isArray(ranges)) throw new Error('No paint ranges');
+    const valid = ranges.filter(r => typeof r?.id === 'string' && r.id && typeof r.name === 'string');
+    if (valid.length === 0) throw new Error('No paint ranges');
+
+    const selected = rangeSelect.value;
+    const placeholder = rangeSelect.querySelector('option[value=""]');
+    const groups = new Map();
+    for (const range of valid) {
+      const brand = typeof range.brand === 'string' && range.brand ? range.brand : 'Other';
+      if (!groups.has(brand)) {
+        const group = document.createElement('optgroup');
+        group.label = brand;
+        groups.set(brand, group);
+      }
+      const option = document.createElement('option');
+      option.value = range.id;
+      option.textContent = range.name;
+      groups.get(brand).appendChild(option);
+    }
+    rangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups.values());
+    if (hasRange(rangeSelect, selected)) rangeSelect.value = selected;
+    copyRangesToSource();
+  } catch (err) {
+    console.warn('Could not load paint ranges, using the built-in list', err);
+  }
+}
+
 restoreState();
+loadPaintRanges();

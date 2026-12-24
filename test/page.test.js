@@ -18,12 +18,15 @@ function jsonResponse(status, body) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
 }
 
-function loadPage({ url = 'https://example.test/', respond, saved }) {
+// paintRanges answers GET /paint_ranges. By default it fails, so the page keeps
+// the options in index.html.
+function loadPage({ url = 'https://example.test/', respond, saved, paintRanges }) {
   const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
   if (saved) window.localStorage.setItem('color-approximator:last', JSON.stringify(saved));
   const requests = [];
-  window.fetch = async (_url, init) => {
+  window.fetch = async (fetchUrl, init) => {
+    if (!init) return paintRanges ? paintRanges() : jsonResponse(503, {});
     const body = JSON.parse(init.body);
     requests.push(body);
     return respond(body);
@@ -170,9 +173,41 @@ test('without a link the last search is restored but not run', async () => {
 
 test('the Content-Security-Policy allows requests to the API host that app.js uses', () => {
   const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-  const apiUrl = appJs.match(/const API_URL = '([^']+)'/)[1];
+  const apiUrl = appJs.match(/const API_BASE = '([^']+)'/)[1];
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   const connectSrc = csp.split(';').map(d => d.trim()).find(d => d.startsWith('connect-src'));
   assert.ok(connectSrc.split(/\s+/).includes(new URL(apiUrl).origin), connectSrc);
   assert.match(csp, /script-src 'self'(;|$)/);
+});
+
+const RANGES = {
+  paint_ranges: [
+    { id: 'CPS', brand: 'Citadel', name: 'Citadel Painting System' },
+    { id: 'NEW', brand: 'New Brand', name: 'New <b>Range</b>' },
+  ],
+};
+
+test('the range list from the API replaces the built-in options in both selects', async () => {
+  const { window, $ } = loadPage({
+    respond: () => jsonResponse(200, MATCHES),
+    paintRanges: () => jsonResponse(200, RANGES),
+    url: 'https://example.test/?range=CPS&color=%23112233',
+  });
+  await tick(10);
+  for (const id of ['paint_range_id', 'source_range_id']) {
+    const labels = [...$(id).querySelectorAll('optgroup')].map(g => g.label);
+    assert.deepEqual(labels, ['Citadel', 'New Brand'], id);
+    assert.equal($(id).querySelector('option[value=""]').textContent, 'Choose a paint range...');
+  }
+  assert.equal($('paint_range_id').value, 'CPS');
+  const option = $('paint_range_id').querySelector('option[value="NEW"]');
+  assert.equal(option.textContent, 'New <b>Range</b>');
+  assert.equal(window.document.querySelector('b'), null);
+});
+
+test('a failed range request keeps the built-in options', async () => {
+  const { $ } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  await tick(10);
+  assert.equal($('paint_range_id').querySelectorAll('option').length, 63);
+  assert.equal($('source_range_id').querySelectorAll('option').length, 63);
 });
