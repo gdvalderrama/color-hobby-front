@@ -6,27 +6,35 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 
 ## Features
 
-- Pick one of 62 paint ranges. The list comes from the API (`GET /paint_ranges`), with the options in `index.html` as the fallback
-- Enter any hex color code or use the built-in color picker
-- Displays the closest matching paint with a color swatch and copy-to-clipboard for the hex code
-- Supports multiple closest-match results if the API returns an array
+- Pick one of 62 paint ranges from brands like Citadel, Vallejo, The Army Painter, AK Interactive, Scale75, Monument Hobbies and Reaper. The list comes from the API (`GET /paint_ranges`), with the options in `index.html` as the fallback
+- Enter a hex color code (`#0370b1`, `0370b1` or `#037`) or use the built-in color picker
+- Or start from a paint you own: pick its range and name, and the form uses its color
+- Shows the three closest paints with a swatch, a copy button for the hex code, and the CIEDE2000 difference in words
+- Remembers the last search, and puts it in the URL so you can share a link to it
+- Shows the API's error message, for example for an unknown range
+
+The backend lives in the separate `color-hobby` repository. The top three matches use its `limit` request field. The paint lookup needs its `list_paints` field.
 
 ## Development
 
-The CSS is built with [Tailwind CSS](https://tailwindcss.com/) and purged to only include used classes.
+The CSS is built with [Tailwind CSS](https://tailwindcss.com/) v4 and only includes the classes the page uses. Tailwind scans only the files listed with `@source` in `assets/css/tailwind.input.css`; add a line there when you add a new HTML or JS file.
 
-After making changes to `index.html` or `assets/js/app.js`, rebuild the stylesheet:
+After making changes to `index.html` or `assets/js/`, rebuild the stylesheet and commit the result:
 
 ```bash
 npm install
-npx tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify
+npm run build:css   # or `npm run watch:css` while you work
 ```
 
-To test locally, serve the project with any static file server (opening `index.html` directly won't work due to browser CORS restrictions on `fetch`):
+`npm run check:css` rebuilds the stylesheet and fails if the committed file is out of date. `npm test` runs the unit tests and the page tests (jsdom, with a stubbed API).
+
+To test locally, serve the project with any static file server:
 
 ```bash
 npx serve .
 ```
+
+The page has a Content-Security-Policy in a meta tag in `index.html`. If the API URL in `assets/js/app.js` changes, update `connect-src` in that policy too (a test checks that they match).
 
 ## Deployment
 

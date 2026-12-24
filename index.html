@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Scripts only from this site; requests only to the color API. vanilla-picker adds a style tag and the swatches use style attributes, so inline styles stay allowed. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com; object-src 'none'; base-uri 'self'; form-action 'none'">
     <meta name="description" content="Find the closest matching paint color across popular ranges like Citadel, Vallejo, Army Painter, Scale75, Reaper, and many more.">
     <meta name="author" content="gdvalderrama">
 
@@ -12,7 +14,7 @@
     <meta property="og:description" content="Find the closest matching paint color across popular ranges like Citadel, Vallejo, Army Painter, Scale75, Reaper, and many more.">
     <meta property="og:url" content="https://guiomar.xyz/color-hobby-front/">
     <meta property="og:image" content="https://guiomar.xyz/color-hobby-front/assets/icon.png">
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Color Approximator">
     <meta name="twitter:description" content="Find the closest matching paint color across popular ranges like Citadel, Vallejo, Army Painter, Scale75, Reaper, and many more.">
     <meta name="twitter:image" content="https://guiomar.xyz/color-hobby-front/assets/icon.png">
@@ -22,31 +24,51 @@
     <link rel="stylesheet" href="assets/css/tailwind.min.css">
 
     <link rel="icon" href="assets/icon.png">
-    <meta name="theme-color" content="#7952b3">
+    <meta name="theme-color" content="#1f2937">
 
   </head>
 
   <body class="bg-gray-100 font-sans leading-normal tracking-normal antialiased">
 
-    <main class="container mx-auto max-w-4xl mt-10 p-4 sm:p-0">
-      <div class="bg-gray-800 text-gray-100 px-6 py-8 rounded-lg shadow-xl text-center transition-all duration-200 ease-in-out">
-        <h1 class="text-5xl font-extrabold mb-4">Color Approximator</h1>
-        <p class="text-xl mb-3">
+    <main class="container mx-auto max-w-4xl mt-4 sm:mt-10 p-4">
+      <div class="bg-gray-800 text-gray-100 px-6 py-6 sm:py-8 rounded-lg shadow-xl text-center transition-all duration-200 ease-in-out">
+        <h1 class="text-3xl sm:text-5xl font-extrabold mb-3 sm:mb-4">Color Approximator</h1>
+        <p class="text-base sm:text-xl mb-2 sm:mb-3">
           Quickly find the closest color in a different paint range.
         </p>
-        <p class="text-lg">
+        <p class="hidden sm:block text-lg">
           Choose between popular ranges like Citadel, Vallejo, Army Painter, Scale75, Reaper, and many more.
         </p>
       </div>
 
-      <div class="bg-white p-8 rounded-lg shadow-xl mt-8 transition-all duration-200 ease-in-out">
-        <form id="color-form" method="POST" action="https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com/get_closest_color" class="space-y-6">
+      <div class="bg-white p-5 sm:p-8 rounded-lg shadow-xl mt-4 sm:mt-8 transition-all duration-200 ease-in-out">
+        <noscript>
+          <p class="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded-sm mb-6">This page needs JavaScript to find colors.</p>
+        </noscript>
+        <form id="color-form" novalidate class="space-y-6">
+          <details id="source-paint" class="border border-gray-200 rounded-sm p-4">
+            <summary class="cursor-pointer text-gray-700 text-sm font-semibold">Start from a paint you own</summary>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
+              <div>
+                <label for="source_range_id" class="block text-gray-700 text-sm font-semibold mb-2">Its paint range</label>
+                <select id="source_range_id" class="block w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 rounded-sm leading-tight focus:outline-hidden focus:bg-white focus:border-blue-500">
+                  <option value="" selected>Choose a paint range...</option>
+                </select>
+              </div>
+              <div>
+                <label for="source_paint" class="block text-gray-700 text-sm font-semibold mb-2">Paint name</label>
+                <input type="text" id="source_paint" list="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="bg-white shadow-sm border border-gray-200 rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100">
+                <datalist id="source_paint_list"></datalist>
+                <p id="source-paint-status" class="text-gray-600 text-xs mt-1" aria-live="polite"></p>
+              </div>
+            </div>
+          </details>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             <div>
-              <label for="paint_range_id" class="block text-gray-700 text-sm font-semibold mb-2">Paint Range</label>
+              <label for="paint_range_id" class="block text-gray-700 text-sm font-semibold mb-2">Find a match in</label>
               <div class="relative">
-                <select id="paint_range_id" name="paint_range_id" class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-white focus:border-blue-500 transition duration-200 ease-in-out hover:border-gray-400" required>
+                <select id="paint_range_id" name="paint_range_id" aria-describedby="paint_range_id-feedback" class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded-sm leading-tight focus:outline-hidden focus:bg-white focus:border-blue-500 transition duration-200 ease-in-out hover:border-gray-400" required>
                   <option value="" disabled selected>Choose a paint range...</option>
 
                   <optgroup label="AK Interactive">
@@ -142,42 +164,42 @@
                   <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
                 </div>
               </div>
-              <p class="text-red-500 text-xs italic mt-1 hidden transition-opacity duration-300" id="range-feedback">
+              <p class="text-red-600 text-xs italic mt-1 hidden transition-opacity duration-300" id="paint_range_id-feedback">
                 Please select a paint range.
               </p>
             </div>
 
             <div>
               <label for="color" class="block text-gray-700 text-sm font-semibold mb-2">Color (hex code)</label>
-              <input type="text" id="color" name="color" placeholder="#0370b1" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:shadow-md" value="" required pattern="#[0-9a-fA-F]{6}">
-              <p class="text-red-500 text-xs italic mt-1 hidden transition-opacity duration-300" id="color-feedback">
+              <input type="text" id="color" name="color" placeholder="#0370b1" autocomplete="off" spellcheck="false" aria-describedby="color-feedback" class="bg-white shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:shadow-md" value="" required pattern="#[0-9a-fA-F]{6}">
+              <p class="text-red-600 text-xs italic mt-1 hidden transition-opacity duration-300" id="color-feedback">
                 Please enter a valid 6-digit hex code (e.g., #RRGGBB).
               </p>
               <div class="flex items-center mt-2">
-                <button type="button" id="color-picker-button" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded text-sm transition duration-200 ease-in-out">
+                <button type="button" id="color-picker-button" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-sm text-sm transition duration-200 ease-in-out">
                   Use color picker
                 </button>
-                <div id="selected-color-preview" class="w-8 h-8 rounded-full ml-3 border border-gray-300 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out hover:scale-110" style="background-color: #0370b1;" title="Click to open color picker"></div>
+                <button type="button" id="selected-color-preview" class="w-8 h-8 rounded-full ml-3 border border-gray-300 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out hover:scale-110" style="background-color: #cccccc;" title="Open color picker" aria-label="Open color picker"></button>
               </div>
             </div>
 
           </div>
 
           <div class="text-center pt-6">
-            <button type="submit" class="w-auto px-10 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-lg shadow-md hover:shadow-lg transition duration-200 ease-in-out transform hover:-translate-y-1 active:translate-y-0 focus:outline-none focus:ring-4 focus:ring-blue-300">
+            <button type="submit" class="w-auto px-10 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-lg shadow-md hover:shadow-lg transition duration-200 ease-in-out transform hover:-translate-y-1 active:translate-y-0 focus:outline-hidden focus:ring-4 focus:ring-blue-300">
               Get Color!
             </button>
           </div>
         </form>
 
-        <div id="result" class="mt-8 transition-opacity duration-300 ease-in-out">
-          </div>
+        <div id="result" class="mt-8 transition-opacity duration-300 ease-in-out" aria-live="polite"></div>
 
       </div>
 
     </main>
 
     <script src="assets/js/vanilla-picker.min.js"></script>
+    <script src="assets/js/helpers.js"></script>
     <script src="assets/js/app.js"></script>
   </body>
 </html>

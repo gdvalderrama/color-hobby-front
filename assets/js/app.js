@@ -1,104 +1,96 @@
 const API_BASE = 'https://cepd8d48ok.execute-api.eu-west-1.amazonaws.com';
 const API_URL = `${API_BASE}/get_closest_color`;
 const PAINT_RANGES_URL = `${API_BASE}/paint_ranges`;
+const REQUEST_TIMEOUT_MS = 15000;
+const EMPTY_PREVIEW_COLOR = '#cccccc';
+const MATCH_LIMIT = 3;
+const STORAGE_KEY = 'color-approximator:last';
+
+const {
+  isHex, normalizeHex, escapeHtml, buildResults, paintLabel, findPaintByName, parseState,
+} = window.ColorHelpers;
 
 const colorInput = document.getElementById('color');
 const colorPickerButton = document.getElementById('color-picker-button');
 const selectedColorPreview = document.getElementById('selected-color-preview');
 const form = document.getElementById('color-form');
+const submitButton = form.querySelector('button[type="submit"]');
 const resultDiv = document.getElementById('result');
 const rangeSelect = document.getElementById('paint_range_id');
+const sourceRangeSelect = document.getElementById('source_range_id');
+const sourcePaintInput = document.getElementById('source_paint');
+const sourcePaintList = document.getElementById('source_paint_list');
+const sourcePaintStatus = document.getElementById('source-paint-status');
 
-// Initialize Vanilla Picker
+// Initialize Vanilla Picker. On narrow screens the popup opens below the
+// button, because to the right it goes past the screen edge.
+const narrowScreen = window.matchMedia('(max-width: 639px)');
 const picker = new Picker({
   parent: colorPickerButton,
   color: colorInput.value || '#0370b1',
   alpha: false,
   editor: false,
+  popup: narrowScreen.matches ? 'bottom' : 'right',
 });
+narrowScreen.addEventListener('change', e => picker.setOptions({ popup: e.matches ? 'bottom' : 'right' }));
 
 selectedColorPreview.addEventListener('click', () => picker.show());
 
-picker.onDone = function (color) {
-  const hex = color.hex.substring(0, 7);
+function setColor(hex, { fromPicker = false } = {}) {
   colorInput.value = hex;
   selectedColorPreview.style.backgroundColor = hex;
-  picker.setColor(hex, true);
+  if (!fromPicker) picker.setColor(hex, true);
+}
+
+picker.onDone = function (color) {
+  setColor(color.hex.substring(0, 7), { fromPicker: true });
   validateInput(colorInput);
 };
 
 picker.onChange = function (color) {
-  const hex = color.hex.substring(0, 7);
-  colorInput.value = hex;
-  selectedColorPreview.style.backgroundColor = hex;
+  setColor(color.hex.substring(0, 7), { fromPicker: true });
 };
 
 // Live update color preview when typing in hex code
 colorInput.addEventListener('input', () => {
-  const value = colorInput.value;
-  if (/^#[0-9a-fA-F]{6}$/.test(value)) {
+  const value = normalizeHex(colorInput.value);
+  if (isHex(value)) {
     selectedColorPreview.style.backgroundColor = value;
     picker.setColor(value, true);
-    colorInput.classList.remove('border-red-500');
-    document.getElementById('color-feedback').classList.add('hidden');
+    // Clear an old error once the typed value is complete and valid.
+    if (isHex(colorInput.value)) validateInput(colorInput);
   } else {
-    selectedColorPreview.style.backgroundColor = '#cccccc';
+    selectedColorPreview.style.backgroundColor = EMPTY_PREVIEW_COLOR;
   }
 });
 
 // Basic form validation
 function validateInput(inputElement) {
   const feedbackElement = document.getElementById(`${inputElement.id}-feedback`);
-  if (!inputElement.checkValidity()) {
-    inputElement.classList.add('border-red-500');
-    if (feedbackElement) {
+  const valid = inputElement.checkValidity();
+  inputElement.classList.toggle('border-red-500', !valid);
+  inputElement.setAttribute('aria-invalid', String(!valid));
+  if (feedbackElement) {
+    if (!valid) {
       feedbackElement.classList.remove('hidden');
       feedbackElement.style.opacity = '1';
-    }
-    return false;
-  } else {
-    inputElement.classList.remove('border-red-500');
-    if (feedbackElement) {
+    } else {
       feedbackElement.style.opacity = '0';
-      setTimeout(() => feedbackElement.classList.add('hidden'), 300);
+      // Hide after the fade, unless the field became invalid again meanwhile.
+      setTimeout(() => {
+        if (inputElement.checkValidity()) feedbackElement.classList.add('hidden');
+      }, 300);
     }
-    return true;
   }
+  return valid;
 }
 
-// Replace the paint range options with the list from the API, grouped by brand.
-// The options in index.html stay as the fallback if the request fails.
-async function loadPaintRanges() {
-  try {
-    const response = await fetch(PAINT_RANGES_URL);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const { paint_ranges: ranges } = await response.json();
-    if (!Array.isArray(ranges) || ranges.length === 0) throw new Error('No paint ranges');
-
-    const selected = rangeSelect.value;
-    const placeholder = rangeSelect.querySelector('option[value=""]');
-    const groups = new Map();
-    for (const range of ranges) {
-      if (!groups.has(range.brand)) {
-        const group = document.createElement('optgroup');
-        group.label = range.brand;
-        groups.set(range.brand, group);
-      }
-      const option = document.createElement('option');
-      option.value = range.id;
-      option.textContent = range.name;
-      groups.get(range.brand).appendChild(option);
-    }
-    rangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups.values());
-    if (ranges.some(range => range.id === selected)) rangeSelect.value = selected;
-  } catch (err) {
-    console.warn('Could not load paint ranges, using the built-in list', err);
-  }
-}
-
-loadPaintRanges();
-
-colorInput.addEventListener('blur', () => validateInput(colorInput));
+colorInput.addEventListener('blur', () => {
+  // Accept "abc", "#abc" or "aabbcc" and turn it into "#aabbcc".
+  const normalized = normalizeHex(colorInput.value);
+  if (normalized !== colorInput.value && isHex(normalized)) setColor(normalized);
+  validateInput(colorInput);
+});
 rangeSelect.addEventListener('blur', () => validateInput(rangeSelect));
 rangeSelect.addEventListener('change', () => validateInput(rangeSelect));
 
@@ -111,79 +103,251 @@ function showResult(html) {
   }
 }
 
-function safeText(str) {
-  const d = document.createElement('div');
-  d.textContent = String(str ?? '');
-  return d.innerHTML;
+function showAlert(kind, title, message) {
+  const styles = {
+    warning: 'bg-yellow-100 border-yellow-400 text-yellow-800',
+    error: 'bg-red-100 border-red-400 text-red-700',
+  };
+  showResult(`<div class="${styles[kind]} border px-4 py-3 rounded-sm transition-opacity duration-300" role="alert">
+      <strong class="font-bold">${escapeHtml(title)}</strong>
+      <span class="block sm:inline">${escapeHtml(message)}</span>
+    </div>`);
 }
 
-function copyToClipboard(text, btn) {
-  navigator.clipboard.writeText(text).then(() => {
-    btn.textContent = 'Copied!';
+// Copy buttons in the results use event delegation instead of inline handlers.
+resultDiv.addEventListener('click', event => {
+  const btn = event.target.closest('button[data-copy]');
+  if (!btn) return;
+  const text = btn.dataset.copy;
+  const done = label => {
+    btn.textContent = label;
     setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
-  });
+  };
+  if (!navigator.clipboard) {
+    done('Copy failed');
+    return;
+  }
+  navigator.clipboard.writeText(text).then(() => done('Copied!'), () => done('Copy failed'));
+});
+
+// Sends a POST to the API with a timeout. Returns { ok, data } or { ok: false, status, message }.
+async function postJson(body) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return { ok: false, status: response.status, message: await readErrorMessage(response) };
+    }
+    return { ok: true, data: await response.json() };
+  } catch (err) {
+    console.error(err);
+    const message = err.name === 'AbortError'
+      ? 'The request took too long. Please try again.'
+      : 'Could not reach the server. Check your connection and try again.';
+    return { ok: false, status: 0, message };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
-function buildColorCard(color) {
-  const diff = typeof color.difference === 'number' ? color.difference.toFixed(2) : safeText(color.difference);
-  return `
-    <div class="flex items-center gap-4 bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-      <div class="flex-shrink-0 w-16 h-16 rounded-lg border border-gray-300 shadow-inner" style="background-color:${safeText(color.paint_color)}"></div>
-      <div class="flex-1 min-w-0">
-        <p class="font-semibold text-gray-800">${safeText(color.name)}</p>
-        <p class="text-sm text-gray-500">Type: ${safeText(color.paint_type)}</p>
-        <p class="text-sm text-gray-500 flex items-center gap-2">
-          Hex: <span class="font-mono font-medium">${safeText(color.paint_color)}</span>
-          <button onclick="copyToClipboard('${safeText(color.paint_color)}', this)"
-            class="text-xs px-2 py-0.5 bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded transition duration-150">Copy</button>
-        </p>
-        <p class="text-sm text-gray-500">Difference score: <span class="font-medium">${diff}</span></p>
-      </div>
-    </div>`;
+async function readErrorMessage(response) {
+  try {
+    const body = await response.json();
+    if (body && typeof body.error === 'string') return body.error;
+  } catch {
+    // The body is not JSON; fall back to the status code.
+  }
+  return `The server answered with status ${response.status}.`;
+}
+
+function setLoading(loading) {
+  submitButton.disabled = loading;
+  submitButton.classList.toggle('opacity-60', loading);
+  submitButton.classList.toggle('cursor-not-allowed', loading);
+  resultDiv.setAttribute('aria-busy', String(loading));
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
 
+  const normalized = normalizeHex(colorInput.value);
+  if (isHex(normalized)) setColor(normalized);
+
   const isRangeValid = validateInput(rangeSelect);
   const isColorValid = validateInput(colorInput);
 
   if (!isRangeValid || !isColorValid) {
-    showResult(`<div class="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded transition-opacity duration-300" role="alert">
-      <strong class="font-bold">Heads up!</strong>
-      <span class="block sm:inline">Please correct the errors in the form.</span>
-    </div>`);
+    showAlert('warning', 'Check the form.', 'Choose a paint range and enter a valid hex color.');
+    (isRangeValid ? colorInput : rangeSelect).focus();
     return;
   }
 
   showResult(`<div class="flex items-center justify-center p-4 transition-opacity duration-300">
-    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
+    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900" aria-hidden="true"></div>
     <div class="ml-3 text-gray-700">Finding the closest color...</div>
   </div>`);
+  setLoading(true);
 
-  const payload = Object.fromEntries(new FormData(form));
+  const range = rangeSelect.value;
+  const color = colorInput.value;
+  const result = await postJson({ paint_range_id: range, color, limit: MATCH_LIMIT });
+  setLoading(false);
 
+  if (!result.ok) {
+    showAlert('error', 'Something went wrong.', result.message);
+    return;
+  }
+
+  showResult(buildResults(result.data));
+  resultDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  saveState(range, color);
+});
+
+// Remember the last search and put it in the URL so it can be shared.
+function saveState(range, color) {
   try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ range, color }));
+  } catch {
+    // Storage can be blocked (private mode); the URL still works.
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.set('range', range);
+  url.searchParams.set('color', color);
+  history.replaceState(null, '', url);
+}
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+function loadSavedState() {
+  try {
+    return parseState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
+  } catch {
+    return parseState(null);
+  }
+}
 
-    const data = await response.json();
-    const colors = Array.isArray(data) ? data : [data];
-    const cards = colors.map(c => buildColorCard(c)).join('');
-    showResult(`<div class="transition-opacity duration-300">
-      <h2 class="text-gray-700 font-semibold mb-3">Closest match${colors.length > 1 ? 'es' : ''}:</h2>
-      <div class="space-y-3">${cards}</div>
-    </div>`);
-  } catch (err) {
-    console.error(err);
-    showResult(`<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded transition-opacity duration-300" role="alert">
-      <strong class="font-bold">Fail!</strong>
-      <span class="block sm:inline">There was an error, please try again :(</span>
-    </div>`);
+function hasRange(select, id) {
+  return [...select.options].some(o => o.value === id && !o.disabled);
+}
+
+function restoreState() {
+  const fromUrl = parseState(new URLSearchParams(window.location.search));
+  const saved = loadSavedState();
+  // A value in the URL wins; a value it leaves out comes from the last search.
+  const range = fromUrl.range && hasRange(rangeSelect, fromUrl.range) ? fromUrl.range : saved.range;
+  const color = fromUrl.color || saved.color;
+  if (range && hasRange(rangeSelect, range)) rangeSelect.value = range;
+  if (color) setColor(color);
+  // A shared link with both values shows the result straight away.
+  if (fromUrl.range && fromUrl.color && rangeSelect.value === fromUrl.range) form.requestSubmit();
+}
+
+// "Start from a paint you own": list the paints of a range and use the chosen paint's color.
+let sourcePaints = [];
+let sourceRequestId = 0;
+
+function setSourceStatus(text) {
+  sourcePaintStatus.textContent = text;
+}
+
+function loadedText(count) {
+  return `${count} paint${count === 1 ? '' : 's'} loaded.`;
+}
+
+// The source select offers the same ranges as the target select.
+function copyRangesToSource() {
+  const selected = sourceRangeSelect.value;
+  const placeholder = sourceRangeSelect.querySelector('option[value=""]');
+  const groups = [...rangeSelect.querySelectorAll('optgroup')].map(g => g.cloneNode(true));
+  sourceRangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups);
+  if (hasRange(sourceRangeSelect, selected)) sourceRangeSelect.value = selected;
+}
+
+copyRangesToSource();
+
+sourceRangeSelect.addEventListener('change', async () => {
+  const range = sourceRangeSelect.value;
+  const requestId = ++sourceRequestId;
+  sourcePaints = [];
+  sourcePaintList.replaceChildren();
+  sourcePaintInput.value = '';
+  sourcePaintInput.disabled = true;
+  if (!range) {
+    setSourceStatus('');
+    return;
+  }
+  setSourceStatus('Loading paints...');
+  const result = await postJson({ paint_range_id: range, list_paints: true });
+  // Ignore the answer if the user picked a range again meanwhile, even the same one,
+  // so two answers never fill the list twice.
+  if (requestId !== sourceRequestId) return;
+  if (!result.ok || !Array.isArray(result.data)) {
+    // An older backend answers 400 because it does not know list_paints.
+    setSourceStatus(result.status === 400
+      ? 'Paint lookup is not available yet. Enter the hex code instead.'
+      : `Could not load the paints: ${result.message || 'unexpected answer.'}`);
+    return;
+  }
+  sourcePaints = result.data;
+  for (const paint of sourcePaints) {
+    const option = document.createElement('option');
+    option.value = paintLabel(paint);
+    sourcePaintList.appendChild(option);
+  }
+  sourcePaintInput.disabled = false;
+  sourcePaintInput.placeholder = 'Start typing a paint name';
+  setSourceStatus(loadedText(sourcePaints.length));
+});
+
+sourcePaintInput.addEventListener('input', () => {
+  const paint = findPaintByName(sourcePaints, sourcePaintInput.value);
+  const hex = paint && normalizeHex(paint.paint_color);
+  if (paint && isHex(hex)) {
+    setColor(hex);
+    validateInput(colorInput);
+    setSourceStatus(`Using ${paintLabel(paint)} (${hex}).`);
+  } else {
+    setSourceStatus(loadedText(sourcePaints.length));
   }
 });
+
+// Replace the paint range options with the list from the API, grouped by brand.
+// The options in index.html stay as the fallback if the request fails.
+async function loadPaintRanges() {
+  try {
+    const response = await fetch(PAINT_RANGES_URL);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { paint_ranges: ranges } = await response.json();
+    if (!Array.isArray(ranges)) throw new Error('No paint ranges');
+    const valid = ranges.filter(r => typeof r?.id === 'string' && r.id && typeof r.name === 'string');
+    if (valid.length === 0) throw new Error('No paint ranges');
+
+    const selected = rangeSelect.value;
+    const placeholder = rangeSelect.querySelector('option[value=""]');
+    const groups = new Map();
+    for (const range of valid) {
+      const brand = typeof range.brand === 'string' && range.brand ? range.brand : 'Other';
+      if (!groups.has(brand)) {
+        const group = document.createElement('optgroup');
+        group.label = brand;
+        groups.set(brand, group);
+      }
+      const option = document.createElement('option');
+      option.value = range.id;
+      option.textContent = range.name;
+      groups.get(brand).appendChild(option);
+    }
+    rangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups.values());
+    if (hasRange(rangeSelect, selected)) rangeSelect.value = selected;
+    copyRangesToSource();
+  } catch (err) {
+    console.warn('Could not load paint ranges, using the built-in list', err);
+  }
+}
+
+restoreState();
+loadPaintRanges();
