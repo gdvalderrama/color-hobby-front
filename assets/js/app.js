@@ -192,7 +192,7 @@ form.addEventListener('submit', async event => {
   }
 
   showResult(`<div class="flex items-center justify-center p-4 transition-opacity duration-300">
-    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900" aria-hidden="true"></div>
+    <div class="animate-spin motion-reduce:animate-none rounded-full h-8 w-8 border-b-2 border-gray-900" aria-hidden="true"></div>
     <div class="ml-3 text-gray-700">Finding the closest color...</div>
   </div>`);
   setLoading(true);
