@@ -7,8 +7,10 @@
     "build:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify",
     "watch:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --watch",
     "check:css": "npm run build:css && git diff --exit-code -- assets/css/tailwind.min.css",
-    "check:js": "node --check assets/js/app.js && node --check assets/js/helpers.js",
-    "test": "node --test"
+    "check:js": "node --check assets/js/app.js && node --check assets/js/helpers.js && node --check scripts/update-ranges.mjs",
+    "test": "node --test",
+    "update:ranges": "node scripts/update-ranges.mjs",
+    "check:ranges": "node scripts/update-ranges.mjs --check"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"

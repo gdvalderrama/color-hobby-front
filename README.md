@@ -27,6 +27,8 @@ npm install
 npm run build:css   # or `npm run watch:css` while you work
 ```
 
+The paint range options in `index.html` are the fallback for when `GET /paint_ranges` fails. `npm run update:ranges` writes them from the API, and `npm run check:ranges` fails when they no longer match. A weekly GitHub Actions run does that check.
+
 `npm run check:css` rebuilds the stylesheet and fails if the committed file is out of date. `npm test` runs the unit tests and the page tests (jsdom, with a stubbed API).
 
 To test locally, serve the project with any static file server:
