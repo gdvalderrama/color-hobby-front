@@ -276,6 +276,8 @@ sourceRangeSelect.addEventListener('change', async () => {
   sourcePaintList.replaceChildren();
   sourcePaintInput.value = '';
   sourcePaintInput.disabled = true;
+  // The status line below the field says why it is disabled once a range is picked.
+  sourcePaintInput.placeholder = range ? '' : 'Choose a range first';
   if (!range) {
     setSourceStatus('');
     return;

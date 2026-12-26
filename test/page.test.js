@@ -118,6 +118,29 @@ test('paint lookup shows the API error message', async () => {
   assert.equal($('source_paint').disabled, true);
 });
 
+test('the paint name hint matches the state of the field', async () => {
+  const paints = [{ name: 'Abaddon Black', paint_type: 'Base', paint_color: '#231f20' }];
+  const { window, $ } = loadPage({
+    respond: body => (body.paint_range_id === 'CPS'
+      ? jsonResponse(200, paints)
+      : jsonResponse(502, { error: 'Could not fetch paints from the paint provider' })),
+  });
+  const source = $('source_range_id');
+  const input = $('source_paint');
+  const pick = async range => {
+    source.value = range;
+    source.dispatchEvent(new window.Event('change'));
+    await tick(10);
+  };
+  await pick('CPS');
+  assert.equal(input.placeholder, 'Start typing a paint name');
+  await pick('VGC');
+  assert.equal(input.disabled, true);
+  assert.equal(input.placeholder, '');
+  await pick('');
+  assert.equal(input.placeholder, 'Choose a range first');
+});
+
 test('picking ranges quickly never fills the paint list twice', async () => {
   const paints = [{ name: 'Abaddon Black', paint_type: 'Base', paint_color: '#231f20' }];
   const { window, $ } = loadPage({
