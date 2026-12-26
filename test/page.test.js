@@ -106,15 +106,15 @@ test('choosing a paint you own fills in its color', async () => {
   assert.equal($('color').value, '#231f20');
 });
 
-test('paint lookup explains when the backend does not support it yet', async () => {
+test('paint lookup shows the API error message', async () => {
   const { $ } = loadPage({
-    respond: () => jsonResponse(400, { error: 'Missing required fields: color and paint_range_id' }),
+    respond: () => jsonResponse(400, { error: 'Invalid paint_range_id: expected 2 to 5 uppercase letters or digits' }),
   });
   const source = $('source_range_id');
   source.value = 'CPS';
   source.dispatchEvent(new source.ownerDocument.defaultView.Event('change'));
   await tick(10);
-  assert.match($('source-paint-status').textContent, /not available yet/);
+  assert.match($('source-paint-status').textContent, /Could not load the paints: Invalid paint_range_id/);
   assert.equal($('source_paint').disabled, true);
 });
 

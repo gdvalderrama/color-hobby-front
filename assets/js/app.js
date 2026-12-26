@@ -286,10 +286,7 @@ sourceRangeSelect.addEventListener('change', async () => {
   // so two answers never fill the list twice.
   if (requestId !== sourceRequestId) return;
   if (!result.ok || !Array.isArray(result.data)) {
-    // An older backend answers 400 because it does not know list_paints.
-    setSourceStatus(result.status === 400
-      ? 'Paint lookup is not available yet. Enter the hex code instead.'
-      : `Could not load the paints: ${result.message || 'unexpected answer.'}`);
+    setSourceStatus(`Could not load the paints: ${result.message || 'unexpected answer.'}`);
     return;
   }
   sourcePaints = result.data;
