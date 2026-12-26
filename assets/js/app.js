@@ -205,7 +205,8 @@ form.addEventListener('submit', async event => {
   }
 
   showResult(buildResults(result.data));
-  resultDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  resultDiv.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
   saveState(range, color);
 });
 
