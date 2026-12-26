@@ -114,3 +114,17 @@ test('buildResults explains the difference score in visible text', () => {
   assert.match(buildResults({ name: 'A', paint_color: '#000000', difference: 1 }), /CIEDE2000/);
   assert.doesNotMatch(buildResults({ name: 'A', paint_color: '#000000', difference: 1 }), /<abbr/);
 });
+
+test('buildResults shows the searched color next to each paint', () => {
+  const html = buildResults([{ name: 'A', paint_color: '#000000', difference: 1 }], '#0370B1');
+  assert.match(html, /Your color:/);
+  assert.match(html, /#0370b1/);
+  assert.match(html, /style="background-color:#0370b1"><\/div>\s*<div class="flex-1" style="background-color:#000000"/);
+  assert.match(html, /your color on the left/);
+});
+
+test('buildResults leaves out the searched color when it is not a valid hex', () => {
+  const html = buildResults({ name: 'A', paint_color: '#000000', difference: 1 }, '" onload="x');
+  assert.doesNotMatch(html, /Your color/);
+  assert.doesNotMatch(html, /onload/);
+});

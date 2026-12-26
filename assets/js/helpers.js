@@ -44,7 +44,10 @@
   }
 
   // rank is the position in a list of several matches, or -1 for a single match.
-  function buildColorCard(color, rank = -1) {
+  // inputHex is the color the user searched for; when valid, the swatch shows it
+  // on the left half so the two colors can be compared side by side.
+  function buildColorCard(color, rank = -1, inputHex = '') {
+    const yours = isHex(inputHex) ? inputHex.toLowerCase() : '';
     // The API can return 3-digit hex codes. Only a valid hex goes into attributes.
     const normalized = normalizeHex(color.paint_color);
     const hex = isHex(normalized) ? normalized : '';
@@ -61,7 +64,10 @@
     const typeLine = type ? `<p class="text-sm text-gray-600">Type: ${escapeHtml(type)}</p>` : '';
     return `
     <div class="flex items-center gap-4 bg-white border ${rank === 0 ? 'border-blue-300' : 'border-gray-200'} rounded-lg p-4 shadow-xs">
-      <div class="shrink-0 w-16 h-16 rounded-lg border border-gray-300 shadow-inner" style="background-color:${hex || 'transparent'}" aria-hidden="true"></div>
+      <div class="shrink-0 flex w-16 h-16 overflow-hidden rounded-lg border border-gray-300 shadow-inner" aria-hidden="true">
+        ${yours ? `<div class="w-1/2" style="background-color:${yours}"></div>` : ''}
+        <div class="flex-1" style="background-color:${hex || 'transparent'}"></div>
+      </div>
       <div class="flex-1 min-w-0">
         ${badge}
         <p class="font-semibold text-gray-800 wrap-break-word">${escapeHtml(color.name)}</p>
@@ -78,7 +84,18 @@
     </div>`;
   }
 
-  function buildResults(data) {
+  // A line with the searched color, shown above the matches.
+  function buildInputColor(inputHex) {
+    if (!isHex(inputHex)) return '';
+    const hex = inputHex.toLowerCase();
+    return `<p class="flex items-center gap-2 text-sm text-gray-700 mb-3">
+      Your color:
+      <span class="inline-block w-6 h-6 rounded-sm border border-gray-300" style="background-color:${hex}" aria-hidden="true"></span>
+      <span class="font-mono font-medium">${hex}</span>
+    </p>`;
+  }
+
+  function buildResults(data, inputHex = '') {
     const colors = (Array.isArray(data) ? data : [data]).filter(c => c && typeof c === 'object');
     if (colors.length === 0) {
       return `<div class="bg-gray-100 border border-gray-300 text-gray-700 px-4 py-3 rounded-sm">
@@ -86,9 +103,10 @@
     </div>`;
     }
     return `<div class="transition-opacity duration-300">
+      ${buildInputColor(inputHex)}
       <h2 class="text-gray-700 font-semibold mb-3">Closest match${colors.length > 1 ? 'es' : ''}:</h2>
-      <div class="space-y-3">${colors.map((c, i) => buildColorCard(c, colors.length > 1 ? i : -1)).join('')}</div>
-      <p class="text-xs text-gray-600 mt-3">The difference is the CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye.</p>
+      <div class="space-y-3">${colors.map((c, i) => buildColorCard(c, colors.length > 1 ? i : -1, inputHex)).join('')}</div>
+      <p class="text-xs text-gray-600 mt-3">${isHex(inputHex) ? 'Each swatch shows your color on the left and the paint on the right. ' : ''}The difference is the CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye.</p>
     </div>`;
   }
 
