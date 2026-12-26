@@ -322,3 +322,9 @@ test('a shared link to a range that only the API list has runs once that list ar
   assert.equal($('paint_range_id').value, 'NEW');
   assert.deepEqual(requests, [{ paint_range_id: 'NEW', color: '#ff0000', limit: 3 }]);
 });
+
+test('the vendored vanilla-picker matches the version in package.json', () => {
+  const installed = fs.readFileSync(require.resolve('vanilla-picker/dist/vanilla-picker.min.js'), 'utf8');
+  const vendored = fs.readFileSync(path.join(ROOT, 'assets/js/vanilla-picker.min.js'), 'utf8');
+  assert.ok(installed === vendored, 'run npm run vendor:picker and commit the result');
+});
