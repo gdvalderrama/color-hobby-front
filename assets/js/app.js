@@ -115,13 +115,16 @@ function showAlert(kind, title, message) {
 }
 
 // Copy buttons in the results use event delegation instead of inline handlers.
+const copyLabelTimers = new WeakMap();
 resultDiv.addEventListener('click', event => {
   const btn = event.target.closest('button[data-copy]');
   if (!btn) return;
   const text = btn.dataset.copy;
   const done = label => {
     btn.textContent = label;
-    setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    // A second click starts the delay again, so the label does not go back early.
+    clearTimeout(copyLabelTimers.get(btn));
+    copyLabelTimers.set(btn, setTimeout(() => { btn.textContent = 'Copy'; }, 1500));
   };
   if (!navigator.clipboard) {
     done('Copy failed');

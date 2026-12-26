@@ -68,6 +68,27 @@ test('a valid search sends the limit, shows the matches and saves the state', as
     { range: 'CPS', color: '#0370b1' });
 });
 
+test('the copy button keeps its label for the full delay after a second click', async () => {
+  const { window, $ } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  const copied = [];
+  Object.defineProperty(window.navigator, 'clipboard', {
+    value: { writeText: async text => { copied.push(text); } },
+  });
+  $('paint_range_id').value = 'CPS';
+  $('color').value = '#0370b1';
+  $('color-form').requestSubmit();
+  await tick(10);
+  const button = $('result').querySelector('button[data-copy]');
+  button.click();
+  await tick(1000);
+  button.click();
+  await tick(700);
+  assert.deepEqual(copied, ['#007ac3', '#007ac3']);
+  assert.equal(button.textContent, 'Copied!');
+  await tick(900);
+  assert.equal(button.textContent, 'Copy');
+});
+
 test('an API error message is shown to the user', async () => {
   const { $ } = loadPage({ respond: () => jsonResponse(404, { error: "Unknown paint range 'CPS'" }) });
   $('paint_range_id').value = 'CPS';
