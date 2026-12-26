@@ -255,3 +255,70 @@ test('a failed range request keeps the built-in options', async () => {
   assert.equal($('paint_range_id').querySelectorAll('option').length, 63);
   assert.equal($('source_range_id').querySelectorAll('option').length, 63);
 });
+
+test('a search in several ranges sends one request per range and shows a section for each', async () => {
+  const { window, $, requests } = loadPage({
+    respond: body => (body.paint_range_id === 'VGC'
+      ? jsonResponse(502, { error: 'Could not fetch paints from the paint provider' })
+      : jsonResponse(200, MATCHES)),
+  });
+  $('paint_range_id').value = 'CPS';
+  $('add-range').click();
+  const extra = $('extra-ranges').querySelector('select');
+  assert.equal(window.document.activeElement, extra, 'the new select gets the focus');
+  extra.value = 'VGC';
+  $('color').value = '#0370b1';
+  $('color-form').requestSubmit();
+  await tick(10);
+  assert.deepEqual(requests.map(r => r.paint_range_id), ['CPS', 'VGC']);
+  const headings = [...$('result').querySelectorAll('section h2')].map(h => h.textContent);
+  assert.deepEqual(headings, ['Citadel Painting System', 'Game Color']);
+  assert.match($('result').textContent, /Could not fetch paints from the paint provider/);
+  assert.equal(new URL(window.location.href).searchParams.get('range'), 'CPS,VGC');
+});
+
+test('the same range picked twice is searched once', async () => {
+  const { $, requests } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  $('paint_range_id').value = 'CPS';
+  $('add-range').click();
+  $('extra-ranges').querySelector('select').value = 'CPS';
+  $('color').value = '#0370b1';
+  $('color-form').requestSubmit();
+  await tick(10);
+  assert.equal(requests.length, 1);
+  assert.match($('result').textContent, /Closest matches:/);
+});
+
+test('at most two extra ranges can be added, and removing one shows the button again', () => {
+  const { $ } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  $('add-range').click();
+  assert.equal($('add-range').hidden, false);
+  $('add-range').click();
+  assert.equal($('add-range').hidden, true);
+  assert.equal($('extra-ranges').querySelectorAll('select').length, 2);
+  $('extra-ranges').querySelector('button').click();
+  assert.equal($('extra-ranges').querySelectorAll('select').length, 1);
+  assert.equal($('add-range').hidden, false);
+});
+
+test('a shared link with several ranges fills the extra selects and runs the search', async () => {
+  const { $, requests } = loadPage({
+    url: 'https://example.test/?range=CPS%2CVGC&color=%23ff0000',
+    respond: () => jsonResponse(200, MATCHES),
+  });
+  await tick(10);
+  assert.equal($('paint_range_id').value, 'CPS');
+  assert.equal($('extra-ranges').querySelector('select').value, 'VGC');
+  assert.equal(requests.length, 2);
+});
+
+test('a shared link to a range that only the API list has runs once that list arrives', async () => {
+  const { $, requests } = loadPage({
+    url: 'https://example.test/?range=NEW&color=%23ff0000',
+    respond: () => jsonResponse(200, MATCHES),
+    paintRanges: async () => { await tick(5); return jsonResponse(200, RANGES); },
+  });
+  await tick(30);
+  assert.equal($('paint_range_id').value, 'NEW');
+  assert.deepEqual(requests, [{ paint_range_id: 'NEW', color: '#ff0000', limit: 3 }]);
+});
