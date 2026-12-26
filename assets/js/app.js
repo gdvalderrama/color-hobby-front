@@ -7,7 +7,8 @@ const MATCH_LIMIT = 3;
 const STORAGE_KEY = 'color-approximator:last';
 
 const {
-  isHex, normalizeHex, escapeHtml, buildResults, paintLabel, findPaintByName, parseState,
+  isHex, normalizeHex, escapeHtml, buildResults, buildRangeResults, paintLabel, findPaintByName,
+  parseState, MAX_RANGES,
 } = window.ColorHelpers;
 
 const colorInput = document.getElementById('color');
@@ -21,6 +22,8 @@ const sourceRangeSelect = document.getElementById('source_range_id');
 const sourcePaintInput = document.getElementById('source_paint');
 const sourcePaintList = document.getElementById('source_paint_list');
 const sourcePaintStatus = document.getElementById('source-paint-status');
+const extraRanges = document.getElementById('extra-ranges');
+const addRangeButton = document.getElementById('add-range');
 
 // Initialize Vanilla Picker. On narrow screens the popup opens below the
 // button, because to the right it goes past the screen edge.
@@ -105,8 +108,8 @@ function showResult(html) {
 
 function showAlert(kind, title, message) {
   const styles = {
-    warning: 'bg-yellow-100 border-yellow-400 text-yellow-800',
-    error: 'bg-red-100 border-red-400 text-red-700',
+    warning: 'bg-yellow-100 dark:bg-yellow-950 border-yellow-400 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200',
+    error: 'bg-red-100 dark:bg-red-950 border-red-400 dark:border-red-800 text-red-700 dark:text-red-200',
   };
   showResult(`<div class="${styles[kind]} border px-4 py-3 rounded-sm transition-opacity duration-300" role="alert">
       <strong class="font-bold">${escapeHtml(title)}</strong>
@@ -115,13 +118,16 @@ function showAlert(kind, title, message) {
 }
 
 // Copy buttons in the results use event delegation instead of inline handlers.
+const copyLabelTimers = new WeakMap();
 resultDiv.addEventListener('click', event => {
   const btn = event.target.closest('button[data-copy]');
   if (!btn) return;
   const text = btn.dataset.copy;
   const done = label => {
     btn.textContent = label;
-    setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    // A second click starts the delay again, so the label does not go back early.
+    clearTimeout(copyLabelTimers.get(btn));
+    copyLabelTimers.set(btn, setTimeout(() => { btn.textContent = 'Copy'; }, 1500));
   };
   if (!navigator.clipboard) {
     done('Copy failed');
@@ -189,28 +195,41 @@ form.addEventListener('submit', async event => {
   }
 
   showResult(`<div class="flex items-center justify-center p-4 transition-opacity duration-300">
-    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900" aria-hidden="true"></div>
-    <div class="ml-3 text-gray-700">Finding the closest color...</div>
+    <div class="animate-spin motion-reduce:animate-none rounded-full h-8 w-8 border-b-2 border-gray-900 dark:border-gray-100" aria-hidden="true"></div>
+    <div class="ml-3 text-gray-700 dark:text-gray-200">Finding the closest color...</div>
   </div>`);
   setLoading(true);
 
-  const range = rangeSelect.value;
+  const ranges = selectedRanges();
   const color = colorInput.value;
-  const result = await postJson({ paint_range_id: range, color, limit: MATCH_LIMIT });
+  // The API takes one range per request, so a comparison sends one request per range.
+  const results = await Promise.all(
+    ranges.map(range => postJson({ paint_range_id: range, color, limit: MATCH_LIMIT })),
+  );
   setLoading(false);
 
-  if (!result.ok) {
-    showAlert('error', 'Something went wrong.', result.message);
+  const failed = results.find(r => !r.ok);
+  if (results.every(r => !r.ok)) {
+    showAlert('error', 'Something went wrong.', failed.message);
     return;
   }
 
-  showResult(buildResults(result.data));
-  resultDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  saveState(range, color);
+  if (ranges.length === 1) {
+    showResult(buildResults(results[0].data, color));
+  } else {
+    showResult(buildRangeResults(
+      ranges.map((range, i) => ({ name: rangeName(range), ...results[i] })),
+      color,
+    ));
+  }
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  resultDiv.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+  saveState(ranges, color);
 });
 
 // Remember the last search and put it in the URL so it can be shared.
-function saveState(range, color) {
+function saveState(ranges, color) {
+  const range = ranges.join(',');
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ range, color }));
   } catch {
@@ -234,17 +253,91 @@ function hasRange(select, id) {
   return [...select.options].some(o => o.value === id && !o.disabled);
 }
 
+// Fills the form from the URL and the last search. Returns true when the URL
+// names a range that the current list does not have yet, so it is worth trying
+// again once the list from the API arrives.
 function restoreState() {
   const fromUrl = parseState(new URLSearchParams(window.location.search));
   const saved = loadSavedState();
+  const known = ids => ids.filter(id => hasRange(rangeSelect, id));
   // A value in the URL wins; a value it leaves out comes from the last search.
-  const range = fromUrl.range && hasRange(rangeSelect, fromUrl.range) ? fromUrl.range : saved.range;
+  const urlRanges = known(fromUrl.ranges);
+  const ranges = urlRanges.length ? urlRanges : known(saved.ranges);
   const color = fromUrl.color || saved.color;
-  if (range && hasRange(rangeSelect, range)) rangeSelect.value = range;
+  if (ranges.length) setRanges(ranges);
   if (color) setColor(color);
+  const urlComplete = fromUrl.ranges.length > 0 && urlRanges.length === fromUrl.ranges.length;
   // A shared link with both values shows the result straight away.
-  if (fromUrl.range && fromUrl.color && rangeSelect.value === fromUrl.range) form.requestSubmit();
+  if (urlComplete && fromUrl.color) form.requestSubmit();
+  return fromUrl.ranges.length > 0 && !urlComplete;
 }
+
+// Set once the user changes the form, so a late restore never overwrites their input.
+let formTouched = false;
+form.addEventListener('input', event => { if (event.isTrusted) formTouched = true; });
+form.addEventListener('change', event => { if (event.isTrusted) formTouched = true; });
+
+// "Compare with another range": extra selects below the main one.
+function extraSelects() {
+  return [...extraRanges.querySelectorAll('select')];
+}
+
+function selectedRanges() {
+  const ids = [rangeSelect, ...extraSelects()].map(s => s.value).filter(Boolean);
+  return [...new Set(ids)];
+}
+
+function rangeName(id) {
+  const option = [...rangeSelect.options].find(o => o.value === id);
+  return option ? option.textContent : id;
+}
+
+function updateAddRangeButton() {
+  addRangeButton.hidden = extraSelects().length >= MAX_RANGES - 1;
+}
+
+function addExtraRange(value = '') {
+  const row = document.createElement('div');
+  row.className = 'flex gap-2';
+  // Same look as the main select: no native arrow, with a copy of its arrow icon,
+  // so the text in both lines up.
+  const wrapper = document.createElement('div');
+  wrapper.className = 'relative flex-1 min-w-0';
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', 'Also find a match in');
+  select.className = 'block appearance-none w-full pr-8 bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-sm leading-tight focus:outline-hidden focus:bg-white dark:focus:bg-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Choose a paint range...';
+  select.appendChild(placeholder);
+  copyRanges(select);
+  if (value && hasRange(select, value)) select.value = value;
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = 'Remove';
+  remove.setAttribute('aria-label', 'Remove this range');
+  remove.className = 'shrink-0 px-3 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-sm rounded-sm';
+  remove.addEventListener('click', () => {
+    row.remove();
+    updateAddRangeButton();
+    // Keep the keyboard focus in the same part of the form.
+    (addRangeButton.hidden ? rangeSelect : addRangeButton).focus();
+  });
+  wrapper.append(select, rangeSelect.nextElementSibling.cloneNode(true));
+  row.append(wrapper, remove);
+  extraRanges.appendChild(row);
+  updateAddRangeButton();
+  return select;
+}
+
+function setRanges(ranges) {
+  rangeSelect.value = ranges[0];
+  extraRanges.replaceChildren();
+  for (const id of ranges.slice(1, MAX_RANGES)) addExtraRange(id);
+  updateAddRangeButton();
+}
+
+addRangeButton.addEventListener('click', () => addExtraRange().focus());
 
 // "Start from a paint you own": list the paints of a range and use the chosen paint's color.
 let sourcePaints = [];
@@ -258,16 +351,16 @@ function loadedText(count) {
   return `${count} paint${count === 1 ? '' : 's'} loaded.`;
 }
 
-// The source select offers the same ranges as the target select.
-function copyRangesToSource() {
-  const selected = sourceRangeSelect.value;
-  const placeholder = sourceRangeSelect.querySelector('option[value=""]');
+// The source select and the extra selects offer the same ranges as the main select.
+function copyRanges(target) {
+  const selected = target.value;
+  const placeholder = target.querySelector('option[value=""]');
   const groups = [...rangeSelect.querySelectorAll('optgroup')].map(g => g.cloneNode(true));
-  sourceRangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups);
-  if (hasRange(sourceRangeSelect, selected)) sourceRangeSelect.value = selected;
+  target.replaceChildren(...(placeholder ? [placeholder] : []), ...groups);
+  if (hasRange(target, selected)) target.value = selected;
 }
 
-copyRangesToSource();
+copyRanges(sourceRangeSelect);
 
 sourceRangeSelect.addEventListener('change', async () => {
   const range = sourceRangeSelect.value;
@@ -276,6 +369,8 @@ sourceRangeSelect.addEventListener('change', async () => {
   sourcePaintList.replaceChildren();
   sourcePaintInput.value = '';
   sourcePaintInput.disabled = true;
+  // The status line below the field says why it is disabled once a range is picked.
+  sourcePaintInput.placeholder = range ? '' : 'Choose a range first';
   if (!range) {
     setSourceStatus('');
     return;
@@ -286,10 +381,7 @@ sourceRangeSelect.addEventListener('change', async () => {
   // so two answers never fill the list twice.
   if (requestId !== sourceRequestId) return;
   if (!result.ok || !Array.isArray(result.data)) {
-    // An older backend answers 400 because it does not know list_paints.
-    setSourceStatus(result.status === 400
-      ? 'Paint lookup is not available yet. Enter the hex code instead.'
-      : `Could not load the paints: ${result.message || 'unexpected answer.'}`);
+    setSourceStatus(`Could not load the paints: ${result.message || 'unexpected answer.'}`);
     return;
   }
   sourcePaints = result.data;
@@ -343,11 +435,16 @@ async function loadPaintRanges() {
     }
     rangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups.values());
     if (hasRange(rangeSelect, selected)) rangeSelect.value = selected;
-    copyRangesToSource();
+    copyRanges(sourceRangeSelect);
+    extraSelects().forEach(copyRanges);
+    return true;
   } catch (err) {
     console.warn('Could not load paint ranges, using the built-in list', err);
+    return false;
   }
 }
 
-restoreState();
-loadPaintRanges();
+const linkNeedsApiRanges = restoreState();
+loadPaintRanges().then(loaded => {
+  if (loaded && linkNeedsApiRanges && !formTouched) restoreState();
+});

@@ -68,6 +68,27 @@ test('a valid search sends the limit, shows the matches and saves the state', as
     { range: 'CPS', color: '#0370b1' });
 });
 
+test('the copy button keeps its label for the full delay after a second click', async () => {
+  const { window, $ } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  const copied = [];
+  Object.defineProperty(window.navigator, 'clipboard', {
+    value: { writeText: async text => { copied.push(text); } },
+  });
+  $('paint_range_id').value = 'CPS';
+  $('color').value = '#0370b1';
+  $('color-form').requestSubmit();
+  await tick(10);
+  const button = $('result').querySelector('button[data-copy]');
+  button.click();
+  await tick(1000);
+  button.click();
+  await tick(700);
+  assert.deepEqual(copied, ['#007ac3', '#007ac3']);
+  assert.equal(button.textContent, 'Copied!');
+  await tick(900);
+  assert.equal(button.textContent, 'Copy');
+});
+
 test('an API error message is shown to the user', async () => {
   const { $ } = loadPage({ respond: () => jsonResponse(404, { error: "Unknown paint range 'CPS'" }) });
   $('paint_range_id').value = 'CPS';
@@ -106,16 +127,39 @@ test('choosing a paint you own fills in its color', async () => {
   assert.equal($('color').value, '#231f20');
 });
 
-test('paint lookup explains when the backend does not support it yet', async () => {
+test('paint lookup shows the API error message', async () => {
   const { $ } = loadPage({
-    respond: () => jsonResponse(400, { error: 'Missing required fields: color and paint_range_id' }),
+    respond: () => jsonResponse(400, { error: 'Invalid paint_range_id: expected 2 to 5 uppercase letters or digits' }),
   });
   const source = $('source_range_id');
   source.value = 'CPS';
   source.dispatchEvent(new source.ownerDocument.defaultView.Event('change'));
   await tick(10);
-  assert.match($('source-paint-status').textContent, /not available yet/);
+  assert.match($('source-paint-status').textContent, /Could not load the paints: Invalid paint_range_id/);
   assert.equal($('source_paint').disabled, true);
+});
+
+test('the paint name hint matches the state of the field', async () => {
+  const paints = [{ name: 'Abaddon Black', paint_type: 'Base', paint_color: '#231f20' }];
+  const { window, $ } = loadPage({
+    respond: body => (body.paint_range_id === 'CPS'
+      ? jsonResponse(200, paints)
+      : jsonResponse(502, { error: 'Could not fetch paints from the paint provider' })),
+  });
+  const source = $('source_range_id');
+  const input = $('source_paint');
+  const pick = async range => {
+    source.value = range;
+    source.dispatchEvent(new window.Event('change'));
+    await tick(10);
+  };
+  await pick('CPS');
+  assert.equal(input.placeholder, 'Start typing a paint name');
+  await pick('VGC');
+  assert.equal(input.disabled, true);
+  assert.equal(input.placeholder, '');
+  await pick('');
+  assert.equal(input.placeholder, 'Choose a range first');
 });
 
 test('picking ranges quickly never fills the paint list twice', async () => {
@@ -210,4 +254,80 @@ test('a failed range request keeps the built-in options', async () => {
   await tick(10);
   assert.equal($('paint_range_id').querySelectorAll('option').length, 63);
   assert.equal($('source_range_id').querySelectorAll('option').length, 63);
+});
+
+test('a search in several ranges sends one request per range and shows a section for each', async () => {
+  const { window, $, requests } = loadPage({
+    respond: body => (body.paint_range_id === 'VGC'
+      ? jsonResponse(502, { error: 'Could not fetch paints from the paint provider' })
+      : jsonResponse(200, MATCHES)),
+  });
+  $('paint_range_id').value = 'CPS';
+  $('add-range').click();
+  const extra = $('extra-ranges').querySelector('select');
+  assert.equal(window.document.activeElement, extra, 'the new select gets the focus');
+  extra.value = 'VGC';
+  $('color').value = '#0370b1';
+  $('color-form').requestSubmit();
+  await tick(10);
+  assert.deepEqual(requests.map(r => r.paint_range_id), ['CPS', 'VGC']);
+  const headings = [...$('result').querySelectorAll('section h2')].map(h => h.textContent);
+  assert.deepEqual(headings, ['Citadel Painting System', 'Game Color']);
+  assert.match($('result').textContent, /Could not fetch paints from the paint provider/);
+  assert.equal(new URL(window.location.href).searchParams.get('range'), 'CPS,VGC');
+});
+
+test('the same range picked twice is searched once', async () => {
+  const { $, requests } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  $('paint_range_id').value = 'CPS';
+  $('add-range').click();
+  $('extra-ranges').querySelector('select').value = 'CPS';
+  $('color').value = '#0370b1';
+  $('color-form').requestSubmit();
+  await tick(10);
+  assert.equal(requests.length, 1);
+  assert.match($('result').textContent, /Closest matches:/);
+});
+
+test('at most two extra ranges can be added, and removing one shows the button again', () => {
+  const { $ } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  $('add-range').click();
+  assert.equal($('add-range').hidden, false);
+  const first = $('extra-ranges').querySelector('select');
+  assert.ok(first.classList.contains('appearance-none'), 'the extra select looks like the main one');
+  assert.ok(first.parentElement.querySelector('svg'), 'the extra select has the same arrow icon');
+  $('add-range').click();
+  assert.equal($('add-range').hidden, true);
+  assert.equal($('extra-ranges').querySelectorAll('select').length, 2);
+  $('extra-ranges').querySelector('button').click();
+  assert.equal($('extra-ranges').querySelectorAll('select').length, 1);
+  assert.equal($('add-range').hidden, false);
+});
+
+test('a shared link with several ranges fills the extra selects and runs the search', async () => {
+  const { $, requests } = loadPage({
+    url: 'https://example.test/?range=CPS%2CVGC&color=%23ff0000',
+    respond: () => jsonResponse(200, MATCHES),
+  });
+  await tick(10);
+  assert.equal($('paint_range_id').value, 'CPS');
+  assert.equal($('extra-ranges').querySelector('select').value, 'VGC');
+  assert.equal(requests.length, 2);
+});
+
+test('a shared link to a range that only the API list has runs once that list arrives', async () => {
+  const { $, requests } = loadPage({
+    url: 'https://example.test/?range=NEW&color=%23ff0000',
+    respond: () => jsonResponse(200, MATCHES),
+    paintRanges: async () => { await tick(5); return jsonResponse(200, RANGES); },
+  });
+  await tick(30);
+  assert.equal($('paint_range_id').value, 'NEW');
+  assert.deepEqual(requests, [{ paint_range_id: 'NEW', color: '#ff0000', limit: 3 }]);
+});
+
+test('the vendored vanilla-picker matches the version in package.json', () => {
+  const installed = fs.readFileSync(require.resolve('vanilla-picker/dist/vanilla-picker.min.js'), 'utf8');
+  const vendored = fs.readFileSync(path.join(ROOT, 'assets/js/vanilla-picker.min.js'), 'utf8');
+  assert.ok(installed === vendored, 'run npm run vendor:picker and commit the result');
 });

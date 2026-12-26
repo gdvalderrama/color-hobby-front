@@ -30,3 +30,30 @@
     cursor: pointer;
   }
 }
+
+/*
+  Dark colors for the vanilla-picker popup. The picker adds its own style tag
+  at runtime, so these rules start with `html` to win on specificity. Its blue
+  focus outline still applies, because that rule has more classes.
+*/
+@media (prefers-color-scheme: dark) {
+  html .picker_wrapper,
+  html .picker_wrapper.popup,
+  html .picker_wrapper.popup .picker_arrow::before,
+  html .picker_wrapper.popup .picker_arrow::after {
+    background: var(--color-gray-800);
+    color: var(--color-gray-100);
+  }
+  html .picker_wrapper:not(.popup) {
+    box-shadow: 0 0 0 1px var(--color-gray-600);
+  }
+  html .picker_wrapper button {
+    background-color: var(--color-gray-700);
+    background-image: none;
+    color: var(--color-gray-100);
+    box-shadow: 0 0 0 1px var(--color-gray-600);
+  }
+  html .picker_wrapper button:hover {
+    background-color: var(--color-gray-600);
+  }
+}

@@ -7,8 +7,11 @@
     "build:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify",
     "watch:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --watch",
     "check:css": "npm run build:css && git diff --exit-code -- assets/css/tailwind.min.css",
-    "check:js": "node --check assets/js/app.js && node --check assets/js/helpers.js",
-    "test": "node --test"
+    "check:js": "node --check assets/js/app.js && node --check assets/js/helpers.js && node --check scripts/update-ranges.mjs",
+    "test": "node --test",
+    "vendor:picker": "cp node_modules/vanilla-picker/dist/vanilla-picker.min.js assets/js/vanilla-picker.min.js",
+    "update:ranges": "node scripts/update-ranges.mjs",
+    "check:ranges": "node scripts/update-ranges.mjs --check"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
@@ -27,6 +30,7 @@
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
     "jsdom": "^31.3.0",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "vanilla-picker": "2.12.3"
   }
 }

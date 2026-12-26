@@ -9,8 +9,10 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 - Pick one of 62 paint ranges from brands like Citadel, Vallejo, The Army Painter, AK Interactive, Scale75, Monument Hobbies and Reaper. The list comes from the API (`GET /paint_ranges`), with the options in `index.html` as the fallback
 - Enter a hex color code (`#0370b1`, `0370b1` or `#037`) or use the built-in color picker
 - Or start from a paint you own: pick its range and name, and the form uses its color
-- Shows the three closest paints with a swatch, a copy button for the hex code, and the CIEDE2000 difference in words
+- Shows the three closest paints with a swatch next to your color, a copy button for the hex code, and the CIEDE2000 difference in words
+- Compare up to three paint ranges in one search (one API request per range)
 - Remembers the last search, and puts it in the URL so you can share a link to it
+- Follows the system light or dark setting
 - Shows the API's error message, for example for an unknown range
 
 The backend lives in the separate `color-hobby` repository. The top three matches use its `limit` request field. The paint lookup needs its `list_paints` field.
@@ -26,7 +28,11 @@ npm install
 npm run build:css   # or `npm run watch:css` while you work
 ```
 
+The paint range options in `index.html` are the fallback for when `GET /paint_ranges` fails. `npm run update:ranges` writes them from the API, and `npm run check:ranges` fails when they no longer match. A weekly GitHub Actions run does that check.
+
 `npm run check:css` rebuilds the stylesheet and fails if the committed file is out of date. `npm test` runs the unit tests and the page tests (jsdom, with a stubbed API).
+
+The color picker is [vanilla-picker](https://vanilla-picker.js.org/), copied to `assets/js/` because the page has no build step. After you update it in `package.json`, run `npm run vendor:picker` and commit the result. A test fails when the two copies differ.
 
 To test locally, serve the project with any static file server:
 

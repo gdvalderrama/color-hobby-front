@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
-  buildColorCard, buildResults, paintLabel, findPaintByName, parseState,
+  buildColorCard, buildResults, buildRangeResults, paintLabel, findPaintByName, parseState,
 } = require('../assets/js/helpers.js');
 
 test('isHex accepts only #RRGGBB', () => {
@@ -99,10 +99,28 @@ test('paintLabel adds the type so paints with the same name stay apart', () => {
 
 test('parseState reads URL parameters and saved objects and drops bad values', () => {
   assert.deepEqual(parseState(new URLSearchParams('range=cps&color=%230370B1')),
-    { range: 'CPS', color: '#0370b1' });
-  assert.deepEqual(parseState({ range: 'VGC', color: 'abc' }), { range: 'VGC', color: '#aabbcc' });
-  assert.deepEqual(parseState({ range: '<script>', color: 'blue' }), { range: '', color: '' });
-  assert.deepEqual(parseState(null), { range: '', color: '' });
+    { ranges: ['CPS'], color: '#0370b1' });
+  assert.deepEqual(parseState({ range: 'VGC', color: 'abc' }), { ranges: ['VGC'], color: '#aabbcc' });
+  assert.deepEqual(parseState({ range: '<script>', color: 'blue' }), { ranges: [], color: '' });
+  assert.deepEqual(parseState(null), { ranges: [], color: '' });
+});
+
+test('parseState reads several ranges, drops repeats and keeps at most three', () => {
+  assert.deepEqual(parseState(new URLSearchParams('range=CPS,vgc,CPS,<b>,APW,MPA')).ranges,
+    ['CPS', 'VGC', 'APW']);
+});
+
+test('buildRangeResults shows one section per range, with errors in their own section', () => {
+  const html = buildRangeResults([
+    { name: 'Citadel <Painting> System', ok: true, data: [{ name: 'A', paint_color: '#000000', difference: 1 }] },
+    { name: 'Game Color', ok: false, message: 'Could not fetch paints' },
+    { name: 'Pro Acryl', ok: true, data: [] },
+  ], '#0370b1');
+  assert.equal(html.match(/<section>/g).length, 3);
+  assert.match(html, /Citadel &lt;Painting&gt; System/);
+  assert.match(html, /role="alert">Could not fetch paints/);
+  assert.match(html, /No matching paint found/);
+  assert.equal(html.match(/Your color:/g).length, 1);
 });
 
 test('buildColorCard leaves out the type line when the API sends no type', () => {
@@ -113,4 +131,18 @@ test('buildColorCard leaves out the type line when the API sends no type', () =>
 test('buildResults explains the difference score in visible text', () => {
   assert.match(buildResults({ name: 'A', paint_color: '#000000', difference: 1 }), /CIEDE2000/);
   assert.doesNotMatch(buildResults({ name: 'A', paint_color: '#000000', difference: 1 }), /<abbr/);
+});
+
+test('buildResults shows the searched color next to each paint', () => {
+  const html = buildResults([{ name: 'A', paint_color: '#000000', difference: 1 }], '#0370B1');
+  assert.match(html, /Your color:/);
+  assert.match(html, /#0370b1/);
+  assert.match(html, /style="background-color:#0370b1"><\/div>\s*<div class="flex-1" style="background-color:#000000"/);
+  assert.match(html, /your color on the left/);
+});
+
+test('buildResults leaves out the searched color when it is not a valid hex', () => {
+  const html = buildResults({ name: 'A', paint_color: '#000000', difference: 1 }, '" onload="x');
+  assert.doesNotMatch(html, /Your color/);
+  assert.doesNotMatch(html, /onload/);
 });

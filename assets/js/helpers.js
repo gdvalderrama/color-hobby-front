@@ -3,6 +3,8 @@
 (function (root) {
   const HEX_RE = /^#[0-9a-fA-F]{6}$/;
   const RANGE_ID_RE = /^[A-Z0-9]{2,5}$/;
+  // How many paint ranges one search can compare.
+  const MAX_RANGES = 3;
 
   function isHex(value) {
     return HEX_RE.test(String(value ?? ''));
@@ -44,33 +46,39 @@
   }
 
   // rank is the position in a list of several matches, or -1 for a single match.
-  function buildColorCard(color, rank = -1) {
+  // inputHex is the color the user searched for; when valid, the swatch shows it
+  // on the left half so the two colors can be compared side by side.
+  function buildColorCard(color, rank = -1, inputHex = '') {
+    const yours = isHex(inputHex) ? inputHex.toLowerCase() : '';
     // The API can return 3-digit hex codes. Only a valid hex goes into attributes.
     const normalized = normalizeHex(color.paint_color);
     const hex = isHex(normalized) ? normalized : '';
     const hexText = escapeHtml(hex || color.paint_color);
     const copyButton = hex
       ? `<button type="button" data-copy="${hex}" aria-label="Copy hex code ${hex}"
-            class="text-xs px-2 py-1 bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-sm transition duration-150">Copy</button>`
+            class="text-xs px-2 py-1 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 border border-gray-300 dark:border-gray-600 rounded-sm transition duration-150">Copy</button>`
       : '';
     const badge = rank === 0
-      ? '<span class="text-xs font-semibold uppercase tracking-wide text-blue-700">Best match</span>'
+      ? '<span class="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Best match</span>'
       : '';
     const hint = describeDifference(color.difference);
     const type = String(color.paint_type ?? '').trim();
-    const typeLine = type ? `<p class="text-sm text-gray-600">Type: ${escapeHtml(type)}</p>` : '';
+    const typeLine = type ? `<p class="text-sm text-gray-600 dark:text-gray-300">Type: ${escapeHtml(type)}</p>` : '';
     return `
-    <div class="flex items-center gap-4 bg-white border ${rank === 0 ? 'border-blue-300' : 'border-gray-200'} rounded-lg p-4 shadow-xs">
-      <div class="shrink-0 w-16 h-16 rounded-lg border border-gray-300 shadow-inner" style="background-color:${hex || 'transparent'}" aria-hidden="true"></div>
+    <div class="flex items-center gap-4 bg-white dark:bg-gray-900 border ${rank === 0 ? 'border-blue-300 dark:border-blue-500' : 'border-gray-200 dark:border-gray-600'} rounded-lg p-4 shadow-xs">
+      <div class="shrink-0 flex w-16 h-16 overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 shadow-inner" aria-hidden="true">
+        ${yours ? `<div class="w-1/2" style="background-color:${yours}"></div>` : ''}
+        <div class="flex-1" style="background-color:${hex || 'transparent'}"></div>
+      </div>
       <div class="flex-1 min-w-0">
         ${badge}
-        <p class="font-semibold text-gray-800 wrap-break-word">${escapeHtml(color.name)}</p>
+        <p class="font-semibold text-gray-800 dark:text-gray-100 wrap-break-word">${escapeHtml(color.name)}</p>
         ${typeLine}
-        <p class="text-sm text-gray-600 flex items-center gap-2">
+        <p class="text-sm text-gray-600 dark:text-gray-300 flex items-center gap-2">
           Hex: <span class="font-mono font-medium">${hexText}</span>
           ${copyButton}
         </p>
-        <p class="text-sm text-gray-600">
+        <p class="text-sm text-gray-600 dark:text-gray-300">
           Difference:
           <span class="font-medium">${formatDifference(color.difference)}</span>${hint ? ` (${hint})` : ''}
         </p>
@@ -78,17 +86,60 @@
     </div>`;
   }
 
-  function buildResults(data) {
-    const colors = (Array.isArray(data) ? data : [data]).filter(c => c && typeof c === 'object');
-    if (colors.length === 0) {
-      return `<div class="bg-gray-100 border border-gray-300 text-gray-700 px-4 py-3 rounded-sm">
-      No matching paint found in this range.
-    </div>`;
-    }
+  // A line with the searched color, shown above the matches.
+  function buildInputColor(inputHex) {
+    if (!isHex(inputHex)) return '';
+    const hex = inputHex.toLowerCase();
+    return `<p class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 mb-3">
+      Your color:
+      <span class="inline-block w-6 h-6 rounded-sm border border-gray-300 dark:border-gray-600" style="background-color:${hex}" aria-hidden="true"></span>
+      <span class="font-mono font-medium">${hex}</span>
+    </p>`;
+  }
+
+  function toColorList(data) {
+    return (Array.isArray(data) ? data : [data]).filter(c => c && typeof c === 'object');
+  }
+
+  function buildCards(colors, inputHex) {
+    return `<div class="space-y-3">${colors.map((c, i) => buildColorCard(c, colors.length > 1 ? i : -1, inputHex)).join('')}</div>`;
+  }
+
+  function buildNotice(text) {
+    return `<div class="bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 px-4 py-3 rounded-sm">${escapeHtml(text)}</div>`;
+  }
+
+  function buildFootnote(inputHex) {
+    return `<p class="text-xs text-gray-600 dark:text-gray-300 mt-3">${isHex(inputHex) ? 'Each swatch shows your color on the left and the paint on the right. ' : ''}The difference is the CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye.</p>`;
+  }
+
+  function buildResults(data, inputHex = '') {
+    const colors = toColorList(data);
+    if (colors.length === 0) return buildNotice('No matching paint found in this range.');
     return `<div class="transition-opacity duration-300">
-      <h2 class="text-gray-700 font-semibold mb-3">Closest match${colors.length > 1 ? 'es' : ''}:</h2>
-      <div class="space-y-3">${colors.map((c, i) => buildColorCard(c, colors.length > 1 ? i : -1)).join('')}</div>
-      <p class="text-xs text-gray-600 mt-3">The difference is the CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye.</p>
+      ${buildInputColor(inputHex)}
+      <h2 class="text-gray-700 dark:text-gray-200 font-semibold mb-3">Closest match${colors.length > 1 ? 'es' : ''}:</h2>
+      ${buildCards(colors, inputHex)}
+      ${buildFootnote(inputHex)}
+    </div>`;
+  }
+
+  // Results for a search in several ranges. Each section is
+  // { name, ok, data } or { name, ok: false, message } for a failed request.
+  function buildRangeResults(sections, inputHex = '') {
+    const parts = sections.map(section => {
+      const heading = `<h2 class="text-gray-700 dark:text-gray-200 font-semibold mb-3">${escapeHtml(section.name)}</h2>`;
+      if (!section.ok) {
+        return `<section>${heading}<div class="bg-red-100 dark:bg-red-950 border border-red-400 dark:border-red-800 text-red-700 dark:text-red-200 px-4 py-3 rounded-sm" role="alert">${escapeHtml(section.message || 'Something went wrong.')}</div></section>`;
+      }
+      const colors = toColorList(section.data);
+      const body = colors.length ? buildCards(colors, inputHex) : buildNotice('No matching paint found in this range.');
+      return `<section>${heading}${body}</section>`;
+    });
+    return `<div class="transition-opacity duration-300">
+      ${buildInputColor(inputHex)}
+      <div class="space-y-6">${parts.join('')}</div>
+      ${buildFootnote(inputHex)}
     </div>`;
   }
 
@@ -110,21 +161,24 @@
       || null;
   }
 
-  // Reads the range and color from URL parameters (for shared links) or a
-  // saved object (from localStorage). Invalid values are dropped.
+  // Reads the ranges and color from URL parameters (for shared links) or a
+  // saved object (from localStorage). range holds one range ID or several
+  // separated by commas. Invalid values and repeats are dropped.
   function parseState(source) {
     const get = key => (typeof source?.get === 'function' ? source.get(key) : source?.[key]);
-    const range = String(get('range') ?? '').trim().toUpperCase();
+    const ranges = [];
+    for (const part of String(get('range') ?? '').split(',')) {
+      const id = part.trim().toUpperCase();
+      if (RANGE_ID_RE.test(id) && !ranges.includes(id) && ranges.length < MAX_RANGES) ranges.push(id);
+    }
     const color = normalizeHex(get('color'));
-    return {
-      range: RANGE_ID_RE.test(range) ? range : '',
-      color: isHex(color) ? color : '',
-    };
+    return { ranges, color: isHex(color) ? color : '' };
   }
 
   const api = {
     isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
-    buildColorCard, buildResults, paintLabel, findPaintByName, parseState,
+    buildColorCard, buildResults, buildRangeResults, paintLabel, findPaintByName, parseState,
+    MAX_RANGES,
   };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
