@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scheme-light-dark">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,10 +25,11 @@
 
     <link rel="icon" href="assets/icon.png">
     <meta name="theme-color" content="#1f2937">
+    <meta name="color-scheme" content="light dark">
 
   </head>
 
-  <body class="bg-gray-100 font-sans leading-normal tracking-normal antialiased">
+  <body class="bg-gray-100 dark:bg-gray-950 font-sans leading-normal tracking-normal antialiased">
 
     <main class="container mx-auto max-w-4xl mt-4 sm:mt-10 p-4">
       <div class="bg-gray-800 text-gray-100 px-6 py-6 sm:py-8 rounded-lg shadow-xl text-center transition-all duration-200 ease-in-out">
@@ -41,34 +42,34 @@
         </p>
       </div>
 
-      <div class="bg-white p-5 sm:p-8 rounded-lg shadow-xl mt-4 sm:mt-8 transition-all duration-200 ease-in-out">
+      <div class="bg-white dark:bg-gray-800 p-5 sm:p-8 rounded-lg shadow-xl mt-4 sm:mt-8 transition-all duration-200 ease-in-out">
         <noscript>
-          <p class="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded-sm mb-6">This page needs JavaScript to find colors.</p>
+          <p class="bg-yellow-100 dark:bg-yellow-950 border border-yellow-400 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200 px-4 py-3 rounded-sm mb-6">This page needs JavaScript to find colors.</p>
         </noscript>
         <form id="color-form" novalidate class="space-y-6">
-          <details id="source-paint" class="border border-gray-200 rounded-sm p-4">
-            <summary class="cursor-pointer text-gray-700 text-sm font-semibold">Start from a paint you own</summary>
+          <details id="source-paint" class="border border-gray-200 dark:border-gray-600 rounded-sm p-4">
+            <summary class="cursor-pointer text-gray-700 dark:text-gray-200 text-sm font-semibold">Start from a paint you own</summary>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
               <div>
-                <label for="source_range_id" class="block text-gray-700 text-sm font-semibold mb-2">Its paint range</label>
-                <select id="source_range_id" class="block w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 rounded-sm leading-tight focus:outline-hidden focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500">
+                <label for="source_range_id" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Its paint range</label>
+                <select id="source_range_id" class="block w-full bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-sm leading-tight focus:outline-hidden focus:bg-white dark:focus:bg-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500">
                   <option value="" selected>Choose a paint range...</option>
                 </select>
               </div>
               <div>
-                <label for="source_paint" class="block text-gray-700 text-sm font-semibold mb-2">Paint name</label>
-                <input type="text" id="source_paint" list="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="bg-white shadow-sm border border-gray-200 rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100">
+                <label for="source_paint" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Paint name</label>
+                <input type="text" id="source_paint" list="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="bg-white dark:bg-gray-900 shadow-sm border border-gray-200 dark:border-gray-600 rounded-sm w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 dark:disabled:bg-gray-800">
                 <datalist id="source_paint_list"></datalist>
-                <p id="source-paint-status" class="text-gray-600 text-xs mt-1" aria-live="polite"></p>
+                <p id="source-paint-status" class="text-gray-600 dark:text-gray-300 text-xs mt-1" aria-live="polite"></p>
               </div>
             </div>
           </details>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             <div>
-              <label for="paint_range_id" class="block text-gray-700 text-sm font-semibold mb-2">Find a match in</label>
+              <label for="paint_range_id" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Find a match in</label>
               <div class="relative">
-                <select id="paint_range_id" name="paint_range_id" aria-describedby="paint_range_id-feedback" class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded-sm leading-tight focus:outline-hidden focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:border-gray-400" required>
+                <select id="paint_range_id" name="paint_range_id" aria-describedby="paint_range_id-feedback" class="block appearance-none w-full bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 py-3 px-4 pr-8 rounded-sm leading-tight focus:outline-hidden focus:bg-white dark:focus:bg-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:border-gray-400 dark:hover:border-gray-500" required>
                   <option value="" disabled selected>Choose a paint range...</option>
                   <!-- Fallback list, written by npm run update:ranges. The page loads the current list from the API. -->
                   <!-- paint ranges: start -->
@@ -162,30 +163,30 @@
                   </optgroup>
                   <!-- paint ranges: end -->
                 </select>
-                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700 dark:text-gray-200">
                   <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
                 </div>
               </div>
-              <p class="text-red-600 text-xs italic mt-1 hidden transition-opacity duration-300" id="paint_range_id-feedback">
+              <p class="text-red-600 dark:text-red-400 text-xs italic mt-1 hidden transition-opacity duration-300" id="paint_range_id-feedback">
                 Please select a paint range.
               </p>
               <div id="extra-ranges" class="space-y-2 mt-2"></div>
-              <button type="button" id="add-range" class="mt-2 text-sm font-semibold text-blue-700 hover:underline">
+              <button type="button" id="add-range" class="mt-2 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:underline">
                 + Compare with another range
               </button>
             </div>
 
             <div>
-              <label for="color" class="block text-gray-700 text-sm font-semibold mb-2">Color (hex code)</label>
-              <input type="text" id="color" name="color" placeholder="#0370b1" autocomplete="off" spellcheck="false" aria-describedby="color-feedback" class="bg-white shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:shadow-md" value="" required pattern="#[0-9a-fA-F]{6}">
-              <p class="text-red-600 text-xs italic mt-1 hidden transition-opacity duration-300" id="color-feedback">
+              <label for="color" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Color (hex code)</label>
+              <input type="text" id="color" name="color" placeholder="#0370b1" autocomplete="off" spellcheck="false" aria-describedby="color-feedback" class="bg-white dark:bg-gray-900 shadow-sm appearance-none border dark:border-gray-600 rounded-sm w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:shadow-md" value="" required pattern="#[0-9a-fA-F]{6}">
+              <p class="text-red-600 dark:text-red-400 text-xs italic mt-1 hidden transition-opacity duration-300" id="color-feedback">
                 Please enter a valid 6-digit hex code (e.g., #RRGGBB).
               </p>
               <div class="flex items-center mt-2">
                 <button type="button" id="color-picker-button" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-sm text-sm transition duration-200 ease-in-out">
                   Use color picker
                 </button>
-                <button type="button" id="selected-color-preview" class="w-8 h-8 rounded-full ml-3 border border-gray-300 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out motion-safe:hover:scale-110" style="background-color: #cccccc;" title="Open color picker" aria-label="Open color picker"></button>
+                <button type="button" id="selected-color-preview" class="w-8 h-8 rounded-full ml-3 border border-gray-300 dark:border-gray-600 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out motion-safe:hover:scale-110" style="background-color: #cccccc;" title="Open color picker" aria-label="Open color picker"></button>
               </div>
             </div>
 

@@ -12,6 +12,7 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 - Shows the three closest paints with a swatch next to your color, a copy button for the hex code, and the CIEDE2000 difference in words
 - Compare up to three paint ranges in one search (one API request per range)
 - Remembers the last search, and puts it in the URL so you can share a link to it
+- Follows the system light or dark setting
 - Shows the API's error message, for example for an unknown range
 
 The backend lives in the separate `color-hobby` repository. The top three matches use its `limit` request field. The paint lookup needs its `list_paints` field.

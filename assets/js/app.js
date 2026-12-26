@@ -108,8 +108,8 @@ function showResult(html) {
 
 function showAlert(kind, title, message) {
   const styles = {
-    warning: 'bg-yellow-100 border-yellow-400 text-yellow-800',
-    error: 'bg-red-100 border-red-400 text-red-700',
+    warning: 'bg-yellow-100 dark:bg-yellow-950 border-yellow-400 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200',
+    error: 'bg-red-100 dark:bg-red-950 border-red-400 dark:border-red-800 text-red-700 dark:text-red-200',
   };
   showResult(`<div class="${styles[kind]} border px-4 py-3 rounded-sm transition-opacity duration-300" role="alert">
       <strong class="font-bold">${escapeHtml(title)}</strong>
@@ -195,8 +195,8 @@ form.addEventListener('submit', async event => {
   }
 
   showResult(`<div class="flex items-center justify-center p-4 transition-opacity duration-300">
-    <div class="animate-spin motion-reduce:animate-none rounded-full h-8 w-8 border-b-2 border-gray-900" aria-hidden="true"></div>
-    <div class="ml-3 text-gray-700">Finding the closest color...</div>
+    <div class="animate-spin motion-reduce:animate-none rounded-full h-8 w-8 border-b-2 border-gray-900 dark:border-gray-100" aria-hidden="true"></div>
+    <div class="ml-3 text-gray-700 dark:text-gray-200">Finding the closest color...</div>
   </div>`);
   setLoading(true);
 
@@ -301,7 +301,7 @@ function addExtraRange(value = '') {
   row.className = 'flex gap-2';
   const select = document.createElement('select');
   select.setAttribute('aria-label', 'Also find a match in');
-  select.className = 'block flex-1 min-w-0 bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 rounded-sm leading-tight focus:outline-hidden focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500';
+  select.className = 'block flex-1 min-w-0 bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-sm leading-tight focus:outline-hidden focus:bg-white dark:focus:bg-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500';
   const placeholder = document.createElement('option');
   placeholder.value = '';
   placeholder.textContent = 'Choose a paint range...';
@@ -312,7 +312,7 @@ function addExtraRange(value = '') {
   remove.type = 'button';
   remove.textContent = 'Remove';
   remove.setAttribute('aria-label', 'Remove this range');
-  remove.className = 'shrink-0 px-3 bg-gray-200 hover:bg-gray-300 text-gray-700 text-sm rounded-sm';
+  remove.className = 'shrink-0 px-3 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-sm rounded-sm';
   remove.addEventListener('click', () => {
     row.remove();
     updateAddRangeButton();
