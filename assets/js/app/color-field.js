@@ -4,8 +4,6 @@
 import { isHex, normalizeHex } from './helpers.js';
 import { validateInput } from './validation.js';
 
-const EMPTY_PREVIEW_COLOR = '#cccccc';
-
 const colorInput = document.getElementById('color');
 const colorPickerButton = document.getElementById('color-picker-button');
 const selectedColorPreview = document.getElementById('selected-color-preview');
@@ -14,9 +12,15 @@ let picker;
 
 // Setting the value from code fires no input event, so this sends its own
 // colorchange event for the code that watches the field.
+// An empty preview shows a dashed circle (see .color-preview in the CSS).
+function showPreview(hex) {
+  selectedColorPreview.style.backgroundColor = hex || '';
+  selectedColorPreview.toggleAttribute('data-empty', !hex);
+}
+
 export function setColor(hex, { fromPicker = false } = {}) {
   colorInput.value = hex;
-  selectedColorPreview.style.backgroundColor = hex;
+  showPreview(hex);
   if (!fromPicker) picker.setColor(hex, true);
   colorInput.dispatchEvent(new Event('colorchange'));
 }
@@ -47,12 +51,12 @@ export function initColorField() {
   colorInput.addEventListener('input', () => {
     const value = normalizeHex(colorInput.value);
     if (isHex(value)) {
-      selectedColorPreview.style.backgroundColor = value;
+      showPreview(value);
       picker.setColor(value, true);
       // Clear an old error once the typed value is complete and valid.
       if (isHex(colorInput.value)) validateInput(colorInput);
     } else {
-      selectedColorPreview.style.backgroundColor = EMPTY_PREVIEW_COLOR;
+      showPreview(null);
     }
   });
 

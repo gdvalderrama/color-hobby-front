@@ -146,7 +146,7 @@ test('buildRangeResults names the closest paint over all ranges, escaped', () =>
 
 test('buildColorCard leaves out the type line when the API sends no type', () => {
   assert.doesNotMatch(buildColorCard({ name: 'A', paint_color: '#000000', paint_type: null }), /Type:/);
-  assert.match(buildColorCard({ name: 'A', paint_color: '#000000', paint_type: 'Base' }), /Type: Base/);
+  assert.match(buildColorCard({ name: 'A', paint_color: '#000000', paint_type: 'Base' }), /Type: <\/span>Base/);
 });
 
 test('buildResults explains the difference score in visible text', () => {
@@ -236,4 +236,78 @@ test('buildRangeResults marks no overall best when no paint has a numeric differ
   ]);
   assert.doesNotMatch(html, /Best match/);
   assert.match(html, /Best in this range/);
+});
+
+test('differenceTone follows the steps of describeDifference', async () => {
+  const { differenceTone } = await import('../assets/js/app/helpers.js');
+  assert.deepEqual([0.5, 1.9, 2, 4.99, 5, 9.99, 10, 40].map(differenceTone),
+    ['green', 'green', 'yellow', 'yellow', 'orange', 'orange', 'red', 'red']);
+  assert.equal(differenceTone('n/a'), '');
+});
+
+test('a card shows the difference as a chip with its reading', () => {
+  const html = buildColorCard({ name: 'A', paint_color: '#000000', difference: 4.12 });
+  assert.match(html, /data-difference="yellow"/);
+  assert.match(html, /<span class="sr-only">Difference: <\/span>4\.12 · Close/);
+});
+
+test('a comparison sets the number of columns for the wide layout', () => {
+  const section = id => ({ id, name: id, ok: true, data: [{ name: 'P', paint_color: '#111111', difference: 1 }] });
+  assert.match(buildRangeResults([section('A'), section('B')]), /data-columns="2"[\s\S]*lg:grid-cols-2/);
+  assert.match(buildRangeResults([section('A'), section('B'), section('C')]), /data-columns="3"[\s\S]*lg:grid-cols-3/);
+});
+
+test('keepOwned keeps the owned paints of each range, at most three', async () => {
+  const { keepOwned, ownedKey } = await import('../assets/js/app/helpers.js');
+  const paints = n => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, paint_type: 'Base', paint_color: '#111111', difference: i }));
+  const owned = new Set(['A|P1|Base', 'A|P4|Base', 'A|P5|Base', 'A|P9|Base']);
+  const sections = [
+    { id: 'A', ok: true, data: paints(10) },
+    { id: 'B', ok: true, data: paints(10) },
+    { id: 'C', ok: false, message: 'Broken' },
+  ];
+  const [a, b, c] = keepOwned(sections, key => owned.has(key));
+  assert.deepEqual(a.data.map(p => p.name), ['P1', 'P4', 'P5']);
+  assert.equal(a.emptyText, undefined);
+  assert.deepEqual(b.data, []);
+  assert.match(b.emptyText, /None of the 10 closest paints in this range is marked as owned/);
+  assert.equal(c, sections[2]);
+  assert.equal(ownedKey('A', paints(2)[1]), 'A|P1|Base');
+});
+
+test('filterPaints puts names that start with the text first', async () => {
+  const { filterPaints } = await import('../assets/js/app/helpers.js');
+  const paints = ['Mephiston Red', 'Evil Sunz Scarlet', 'Red Gore', 'Wild Rider Red', 'Khorne Red'].map(name => ({ name, paint_type: 'Layer' }));
+  assert.deepEqual(filterPaints(paints, 'red').map(p => p.name), ['Red Gore', 'Mephiston Red', 'Wild Rider Red', 'Khorne Red']);
+  assert.deepEqual(filterPaints(paints, '  SCAR ').map(p => p.name), ['Evil Sunz Scarlet']);
+  assert.deepEqual(filterPaints(paints, '(layer)').length, 5);
+  assert.deepEqual(filterPaints(paints, '', 2).map(p => p.name), ['Mephiston Red', 'Evil Sunz Scarlet']);
+  assert.deepEqual(filterPaints(null, 'x'), []);
+});
+
+test('mergeBrandSection keeps the closest paints of all ranges, without repeats', async () => {
+  const { mergeBrandSection } = await import('../assets/js/app/helpers.js');
+  const paint = (name, difference, color = '#111111') => ({ name, paint_type: 'Base', paint_color: color, difference });
+  const merged = mergeBrandSection('@B', 'All B ranges', [
+    { id: 'R1', name: 'Range 1', ok: true, data: [paint('A', 5), paint('Same', 3)] },
+    { id: 'R2', name: 'Range 2', ok: true, data: [paint('same', 4), paint('C', 1)] },
+    { id: 'R3', ok: false, message: 'Broken' },
+  ], 3);
+  assert.equal(merged.ok, true);
+  assert.deepEqual(merged.data.map(p => [p.name, p.range_id, p.range_name]),
+    [['C', 'R2', 'Range 2'], ['Same', 'R1', 'Range 1'], ['A', 'R1', 'Range 1']]);
+  const failed = mergeBrandSection('@B', 'All B ranges', [{ id: 'R1', ok: false, message: 'Broken' }]);
+  assert.deepEqual(failed, { id: '@B', name: 'All B ranges', ok: false, message: 'Broken' });
+});
+
+test('parseState accepts a brand and keeps its case', async () => {
+  const { parseState } = await import('../assets/js/app/helpers.js');
+  const state = parseState(new URLSearchParams('range=@AK Interactive,cps,@<script>&color=%230370b1'));
+  assert.deepEqual(state.ranges, ['@AK Interactive', 'CPS']);
+});
+
+test('chunk splits a list into parts of the given size', async () => {
+  const { chunk } = await import('../assets/js/app/helpers.js');
+  assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  assert.deepEqual(chunk([], 10), []);
 });

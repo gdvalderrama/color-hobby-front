@@ -31,10 +31,11 @@
 
   <body class="bg-gray-100 dark:bg-gray-950 font-sans leading-normal tracking-normal antialiased">
 
-    <main class="container mx-auto max-w-4xl mt-4 sm:mt-10 p-4">
-      <div class="bg-gray-800 text-gray-100 px-6 py-6 sm:py-8 rounded-lg shadow-xl text-center transition-all duration-200 ease-in-out">
-        <h1 class="text-3xl sm:text-5xl font-extrabold mb-3 sm:mb-4">Color Approximator</h1>
-        <p class="text-base sm:text-xl mb-2 sm:mb-3">
+    <!-- A comparison of three ranges shows three columns, so the page gets wider. -->
+    <main class="container mx-auto max-w-4xl lg:has-[[data-columns='3']]:max-w-6xl mt-4 sm:mt-10 p-4">
+      <div class="bg-gray-800 text-gray-100 px-4 py-4 sm:px-6 sm:py-8 rounded-lg shadow-xl text-center transition-all duration-200 ease-in-out">
+        <h1 class="text-2xl sm:text-5xl font-extrabold mb-1 sm:mb-4">Color Approximator</h1>
+        <p class="text-sm sm:text-xl sm:mb-3">
           Quickly find the closest color in a different paint range.
         </p>
         <p class="hidden sm:block text-lg">
@@ -42,14 +43,14 @@
         </p>
       </div>
 
-      <div class="bg-white dark:bg-gray-800 p-5 sm:p-8 rounded-lg shadow-xl mt-4 sm:mt-8 transition-all duration-200 ease-in-out">
+      <div class="bg-white dark:bg-gray-800 p-5 sm:p-8 rounded-lg shadow-xl mt-3 sm:mt-8 transition-all duration-200 ease-in-out">
         <noscript>
           <p class="bg-yellow-100 dark:bg-yellow-950 border border-yellow-400 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200 px-4 py-3 rounded-sm mb-6">This page needs JavaScript to find colors.</p>
         </noscript>
         <form id="color-form" novalidate class="space-y-6">
           <details id="source-paint" class="border border-gray-200 dark:border-gray-600 rounded-sm">
             <!-- At least 44px tall, so it is easy to tap on a phone. -->
-            <summary class="cursor-pointer min-h-11 px-4 py-3 text-gray-700 dark:text-gray-200 text-sm font-semibold">Start from a paint you own</summary>
+            <summary class="cursor-pointer min-h-11 px-4 py-3 text-gray-700 dark:text-gray-200 text-sm font-semibold">Start from a paint name</summary>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 px-4 pt-1 pb-4">
               <div>
                 <label for="source_range_id" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Its paint range</label>
@@ -64,8 +65,11 @@
               </div>
               <div>
                 <label for="source_paint" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Paint name</label>
-                <input type="text" id="source_paint" list="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="placeholder:text-gray-500 dark:placeholder:text-gray-400 bg-white dark:bg-gray-900 shadow-sm border border-gray-200 dark:border-gray-600 rounded-sm w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 dark:disabled:bg-gray-800">
-                <datalist id="source_paint_list"></datalist>
+                <!-- A combobox with a swatch next to each paint; see app/source-paint.js. -->
+                <div class="relative">
+                  <input type="text" id="source_paint" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="text-field">
+                  <ul id="source_paint_list" role="listbox" aria-label="Paints" class="hidden absolute z-20 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 shadow-lg py-1"></ul>
+                </div>
                 <p id="source-paint-status" class="text-gray-600 dark:text-gray-300 text-xs mt-1" aria-live="polite"></p>
               </div>
             </div>
@@ -184,7 +188,7 @@
 
             <div>
               <label for="color" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Color (hex code)</label>
-              <input type="text" id="color" name="color" placeholder="For example #0370b1" autocomplete="off" spellcheck="false" aria-describedby="color-feedback" class="placeholder:text-gray-500 dark:placeholder:text-gray-400 bg-white dark:bg-gray-900 shadow-sm appearance-none border dark:border-gray-600 rounded-sm w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:shadow-md" value="" required pattern="#[0-9a-fA-F]{6}">
+              <input type="text" id="color" name="color" placeholder="For example #0370b1" autocomplete="off" spellcheck="false" aria-describedby="color-feedback" class="text-field" value="" required pattern="#[0-9a-fA-F]{6}">
               <p class="text-red-600 dark:text-red-400 text-xs italic mt-1 hidden transition-opacity duration-300" id="color-feedback">
                 Enter a hex code like #0370b1 or #037.
               </p>
@@ -192,22 +196,30 @@
                 <button type="button" id="color-picker-button" class="min-h-11 bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-sm text-sm transition duration-200 ease-in-out">
                   Use color picker
                 </button>
-                <button type="button" id="selected-color-preview" class="w-11 h-11 rounded-full ml-3 border border-gray-300 dark:border-gray-600 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out motion-safe:hover:scale-110" style="background-color: #cccccc;" title="Open color picker" aria-label="Open color picker"></button>
+                <button type="button" id="selected-color-preview" class="color-preview w-11 h-11 rounded-full ml-3 border border-gray-300 dark:border-gray-600 shadow-inner cursor-pointer transition-transform duration-200 ease-in-out motion-safe:hover:scale-110" data-empty title="Open color picker" aria-label="Open color picker"></button>
               </div>
             </div>
 
+          </div>
+
+          <!-- Shown by app/owned.js once the user marks a paint as owned with the star. -->
+          <div id="owned-only-row" class="hidden">
+            <label class="inline-flex items-center gap-3 min-h-11 text-sm text-gray-700 dark:text-gray-200">
+              <input type="checkbox" id="owned-only" class="h-5 w-5 accent-blue-600">
+              Only show paints I own
+            </label>
           </div>
 
           <div class="text-center pt-6">
             <!-- Next to the button, so it stays in view on a phone. app/validation.js fills it in. -->
             <p id="form-warning" role="alert" class="hidden mb-4 bg-yellow-100 dark:bg-yellow-950 border border-yellow-400 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200 px-4 py-3 rounded-sm text-left"></p>
             <button type="submit" class="w-auto px-10 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-lg shadow-md hover:shadow-lg transition duration-200 ease-in-out motion-safe:hover:-translate-y-1 motion-safe:active:translate-y-0 focus:outline-hidden focus:ring-4 focus:ring-blue-300">
-              Get Color!
+              Find matches
             </button>
           </div>
         </form>
 
-        <div id="result" class="mt-8 transition-opacity duration-300 ease-in-out" aria-live="polite"></div>
+        <div id="result" class="mt-8 scroll-mt-4 transition-opacity duration-150 ease-in-out" aria-live="polite"></div>
 
       </div>
 
