@@ -237,7 +237,7 @@ test('a failed range request keeps the built-in options', async ({ page }) => {
   await expect(page.locator('#source_range_id option')).toHaveCount(63);
 });
 
-test('a search in several ranges sends one request per range and shows a section for each', async ({ page }) => {
+test('a search in several ranges sends one request for all of them and shows a section for each', async ({ page }) => {
   const requests = await loadPage(page, {
     respond: body => searchAnswer(body, id => (id === 'VGC'
       ? { status: 502, error: 'Could not fetch paints from the paint provider' }
