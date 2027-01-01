@@ -402,3 +402,52 @@ test('in a comparison only the closest paint over all ranges is the best match',
   await expect(sections.nth(1).locator('[data-card]').first()).toContainText('Best match');
   await expect(page.locator('#result')).toContainText('Closest over all ranges: Kantor Blue from Game Color');
 });
+
+test('Copy link copies the address of the search', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.copied = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async text => { window.copied.push(text); } },
+    });
+  });
+  await loadPage(page);
+  await search(page, 'CPS', '#0370b1');
+  const button = page.locator('#result button[data-copy-link]');
+  await expect(button).toHaveText('Copy link');
+  await button.click();
+  await expect(button).toHaveText('Copied!');
+  const [copied] = await page.evaluate(() => window.copied);
+  const url = new URL(copied);
+  expect(url.searchParams.get('range')).toBe('CPS');
+  expect(url.searchParams.get('color')).toBe('#0370b1');
+});
+
+test('results show in a background tab, without waiting for an animation frame', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'hidden', { get: () => true });
+    window.requestAnimationFrame = () => 0;
+  });
+  await loadPage(page);
+  await search(page, 'CPS', '#0370b1');
+  await expect(page.locator('#result [data-card]').first()).toBeVisible();
+  expect(await page.locator('#result > div').evaluate(el => getComputedStyle(el).opacity)).toBe('1');
+});
+
+test.describe('on a Pixel 10a', () => {
+  test.use({ viewport: { width: 412, height: 923 } });
+
+  test('after a search the results start at the top of the screen', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Six matches, so the page is long enough to scroll the results to the top.
+    const six = [...MATCHES, ...MATCHES, ...MATCHES].map((m, i) => ({ ...m, name: `${m.name} ${i}` }));
+    await loadPage(page, { respond: body => searchAnswer(body, () => ({ matches: six })) });
+    await search(page, 'CPS', '#0370b1');
+    await expect(page.locator('#result [data-card]').first()).toBeVisible();
+    // The results move to 16px from the top (scroll-mt-4), so the whole
+    // first card is on the screen.
+    await expect.poll(() => page.locator('#result').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(16);
+    const card = await page.locator('#result [data-card]').first().evaluate(el => el.getBoundingClientRect().toJSON());
+    expect(card.top).toBeGreaterThanOrEqual(0);
+    expect(card.bottom).toBeLessThanOrEqual(923);
+  });
+});
