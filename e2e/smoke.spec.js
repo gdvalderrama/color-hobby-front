@@ -244,3 +244,36 @@ test('the color preview is a dashed circle until there is a color', async ({ pag
   await page.getByLabel('Color (hex code)').fill('#a1');
   await expect(preview).toHaveCSS('border-top-style', 'dashed');
 });
+
+test.describe('on a 1280px desktop', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('a comparison of three ranges shows the ranges side by side', async ({ page }) => {
+    await stubApi(page);
+    await page.goto('/?range=CPS,VGC,MPA&color=%230370b1');
+    const sections = page.locator('#result section');
+    await expect(sections).toHaveCount(3);
+    const boxes = await Promise.all([0, 1, 2].map(i => sections.nth(i).boundingBox()));
+    expect(new Set(boxes.map(b => Math.round(b.y))).size).toBe(1);
+    expect(boxes[0].x).toBeLessThan(boxes[1].x);
+    expect(boxes[1].x).toBeLessThan(boxes[2].x);
+    // The page gets wider for three columns.
+    expect((await page.locator('main').boundingBox()).width).toBeGreaterThan(1000);
+  });
+
+  test('a search in one range keeps one column and the normal width', async ({ page }) => {
+    await stubApi(page);
+    await page.goto('/?range=CPS&color=%230370b1');
+    await expect(page.locator('#result [data-card]')).toHaveCount(2);
+    expect((await page.locator('main').boundingBox()).width).toBeLessThan(900);
+  });
+
+  test('the difference chip has the color of its step', async ({ page }) => {
+    await stubApi(page);
+    await page.goto('/?range=CPS&color=%230370b1');
+    // MATCHES has 4.01 (close) and 9.2 (noticeably different).
+    await expect(page.locator('[data-difference]')).toHaveText(['4.01 · Close', '9.20 · Noticeably different'].map(t => new RegExp(t)));
+    await expect(page.locator('[data-difference]').first()).toHaveAttribute('data-difference', 'yellow');
+    await expect(page.locator('[data-difference]').nth(1)).toHaveAttribute('data-difference', 'orange');
+  });
+});

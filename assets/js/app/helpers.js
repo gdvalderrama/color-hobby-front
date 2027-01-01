@@ -36,14 +36,46 @@ export function formatDifference(value) {
   return typeof value === 'number' ? value.toFixed(2) : escapeHtml(value);
 }
 
-// Plain-language reading of a CIEDE2000 difference (the backend's metric).
+// The steps of a CIEDE2000 difference (the backend's metric): the upper
+// limit, the plain-language reading and the color of the chip on a card.
+const DIFFERENCE_LEVELS = [
+  { below: 1, text: 'Looks the same', tone: 'green' },
+  { below: 2, text: 'Very close', tone: 'green' },
+  { below: 5, text: 'Close', tone: 'yellow' },
+  { below: 10, text: 'Noticeably different', tone: 'orange' },
+  { below: Infinity, text: 'Clearly different', tone: 'red' },
+];
+
+function differenceLevel(value) {
+  if (typeof value !== 'number') return null;
+  return DIFFERENCE_LEVELS.find(level => value < level.below);
+}
+
+// Plain-language reading of a CIEDE2000 difference.
 export function describeDifference(value) {
-  if (typeof value !== 'number') return '';
-  if (value < 1) return 'Looks the same';
-  if (value < 2) return 'Very close';
-  if (value < 5) return 'Close';
-  if (value < 10) return 'Noticeably different';
-  return 'Clearly different';
+  return differenceLevel(value)?.text ?? '';
+}
+
+// green, yellow, orange or red for a numeric difference, else ''.
+export function differenceTone(value) {
+  return differenceLevel(value)?.tone ?? '';
+}
+
+// Full class names, so that Tailwind finds them in this file.
+const TONE_CLASSES = {
+  green: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200',
+  yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200',
+  orange: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200',
+  red: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
+  '': 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
+};
+
+// The difference as a colored chip, for example "4.12 · Close".
+function buildDifferenceChip(value) {
+  const tone = differenceTone(value);
+  const hint = describeDifference(value);
+  return `<span data-difference="${tone}" class="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_CLASSES[tone]}">
+        <span class="sr-only">Difference: </span>${formatDifference(value)}${hint ? ` · ${hint}` : ''}</span>`;
 }
 
 // The key that the list of owned paints stores for a paint of a range.
@@ -91,26 +123,26 @@ export function buildColorCard(color, rank = -1, inputHex = '', ownership = {}, 
     ? `<span data-owned-badge class="${owned ? '' : 'hidden '}text-xs font-semibold uppercase tracking-wide text-green-700 dark:text-green-300">Owned</span>`
     : '';
   const badges = bestBadge || ownedBadge ? `<p class="flex flex-wrap gap-x-2">${bestBadge}${ownedBadge}</p>` : '';
-  const hint = describeDifference(color.difference);
   const type = String(color.paint_type ?? '').trim();
-  const typeLine = type ? `<p class="text-sm text-gray-600 dark:text-gray-300">Type: ${escapeHtml(type)}</p>` : '';
+  const typeTag = type
+    ? `<span class="text-xs px-1.5 py-0.5 rounded-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"><span class="sr-only">Type: </span>${escapeHtml(type)}</span>`
+    : '';
   return `
-  <div data-card class="flex items-center gap-4 bg-white dark:bg-gray-900 border ${best === 'overall' ? 'border-blue-300 dark:border-blue-500' : 'border-gray-200 dark:border-gray-600'} rounded-lg p-4 shadow-xs">
-    <div class="shrink-0 flex w-16 h-16 overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 shadow-inner" aria-hidden="true">
+  <div data-card class="flex items-center gap-3 sm:gap-4 bg-white dark:bg-gray-900 border ${best === 'overall' ? 'border-blue-300 dark:border-blue-500' : 'border-gray-200 dark:border-gray-600'} rounded-lg p-3 shadow-xs">
+    <div data-swatch class="shrink-0 flex w-18 h-18 sm:w-20 sm:h-20 overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 shadow-inner" aria-hidden="true">
       ${yours ? `<div class="w-1/2" style="background-color:${yours}"></div>` : ''}
       <div class="flex-1" style="background-color:${hex || 'transparent'}"></div>
     </div>
-    <div class="flex-1 min-w-0">
+    <div class="flex-1 min-w-0 space-y-1">
       ${badges}
-      <p class="font-semibold text-gray-800 dark:text-gray-100 wrap-break-word">${escapeHtml(color.name)}</p>
-      ${typeLine}
-      <p class="text-sm text-gray-600 dark:text-gray-300 flex items-center gap-2">
-        Hex: <span class="font-mono font-medium">${hexText}</span>
-        ${copyButton}
+      <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span class="font-semibold text-gray-800 dark:text-gray-100 wrap-break-word">${escapeHtml(color.name)}</span>
+        ${typeTag}
       </p>
-      <p class="text-sm text-gray-600 dark:text-gray-300">
-        Difference:
-        <span class="font-medium">${formatDifference(color.difference)}</span>${hint ? ` (${hint})` : ''}
+      <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
+        <span class="sr-only">Hex: </span><span class="font-mono font-medium">${hexText}</span>
+        ${copyButton}
+        ${buildDifferenceChip(color.difference)}
       </p>
     </div>
     ${key ? buildOwnButton(key, String(color.name ?? ''), owned) : ''}
@@ -149,7 +181,7 @@ function buildNotice(text) {
 }
 
 function buildFootnote(inputHex, withStars) {
-  return `<p class="text-xs text-gray-600 dark:text-gray-300 mt-3">${isHex(inputHex) ? 'Each swatch shows your color on the left and the paint on the right. ' : ''}The difference is the CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye.${withStars ? ' Use the star to mark the paints you own; later results show them as Owned. The list stays in this browser.' : ''}</p>`;
+  return `<p class="text-xs text-gray-600 dark:text-gray-300 mt-3">${isHex(inputHex) ? 'Each swatch shows your color on the left and the paint on the right. ' : ''}The number is the CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye.${withStars ? ' Use the star to mark the paints you own; later results show them as Owned. The list stays in this browser.' : ''}</p>`;
 }
 
 // ownership is { rangeId, isOwned(key) }, as for buildColorCard.
@@ -201,10 +233,14 @@ export function buildRangeResults(sections, inputHex = '', isOwned = () => false
     const body = colors.length ? buildCards(colors, inputHex, { rangeId: section.id, isOwned }, best?.paint ?? null) : buildNotice('No matching paint found in this range.');
     return `<section>${heading}${body}</section>`;
   });
-  return `<div class="transition-opacity duration-300">
+  // Two or three ranges sit side by side on a wide screen. index.html widens
+  // the page for three columns (see data-columns there).
+  const columns = Math.min(sections.length, 3);
+  const grid = { 1: '', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' }[columns];
+  return `<div class="transition-opacity duration-300" data-columns="${columns}">
     ${buildInputColor(inputHex)}
     ${buildBestOverall(best)}
-    <div class="space-y-6">${parts.join('')}</div>
+    <div class="grid gap-6 ${grid}">${parts.join('')}</div>
     ${buildFootnote(inputHex, sections.some(section => section.id))}
   </div>`;
 }
