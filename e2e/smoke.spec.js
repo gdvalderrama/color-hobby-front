@@ -115,6 +115,46 @@ test('buttons show a blue focus ring when reached with the keyboard', async ({ p
   }
 });
 
+// The contrast ratio (WCAG 2) of the placeholder text of a field against the
+// field's background. Colors go through a canvas, which turns oklch and
+// transparency into plain RGB.
+function placeholderContrast(page, selector) {
+  return page.evaluate(sel => {
+    const field = document.querySelector(sel);
+    field.disabled = false;
+    const rgb = color => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext('2d');
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data;
+    };
+    const back = rgb(getComputedStyle(field).backgroundColor);
+    const front = rgb(getComputedStyle(field, '::placeholder').color);
+    const alpha = front[3] / 255;
+    const mixed = [0, 1, 2].map(i => front[i] * alpha + back[i] * (1 - alpha));
+    const luminance = ([r, g, b]) => {
+      const channel = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    };
+    const [light, dark] = [luminance(mixed), luminance(back)].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+  }, selector);
+}
+
+for (const colorScheme of ['light', 'dark']) {
+  test(`placeholders have AA contrast in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await stubApi(page);
+    await page.goto('/');
+    await page.addStyleTag({ content: '* { transition: none !important; }' });
+    for (const selector of ['#color', '#source_paint']) {
+      expect(await placeholderContrast(page, selector), selector).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
 test.describe('on a Pixel 10a in dark mode', () => {
   test.use({ viewport: { width: 412, height: 923 }, colorScheme: 'dark' });
 
