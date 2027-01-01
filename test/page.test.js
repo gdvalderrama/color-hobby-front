@@ -249,6 +249,18 @@ test('the range list from the API replaces the built-in options in both selects'
   assert.equal(window.document.querySelector('b'), null);
 });
 
+test('a range that the API list does not have is not swapped for another range', async () => {
+  for (const url of ['https://example.test/', 'https://example.test/?range=VGC']) {
+    const { $ } = loadPage({
+      respond: () => jsonResponse(200, MATCHES),
+      paintRanges: () => jsonResponse(200, RANGES),
+      url,
+    });
+    await tick(10);
+    assert.equal($('paint_range_id').value, '', url);
+  }
+});
+
 test('a failed range request keeps the built-in options', async () => {
   const { $ } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
   await tick(10);
