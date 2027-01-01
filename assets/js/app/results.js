@@ -13,6 +13,21 @@ export function showResult(html) {
   }
 }
 
+// A note above the results when the form no longer matches the search that
+// gave them, for example after the user picks another color.
+export function setStale(stale) {
+  const results = resultDiv.firstElementChild;
+  const note = document.getElementById('stale-note');
+  if (!stale || !results) {
+    note?.remove();
+    return;
+  }
+  if (note) return;
+  results.insertAdjacentHTML('afterbegin', `<p id="stale-note" class="mb-4 bg-blue-50 dark:bg-blue-950 border border-blue-300 dark:border-blue-800 text-blue-800 dark:text-blue-200 px-4 py-3 rounded-sm">
+    These results are for your last search. Press Get Color! to search with the new values.
+  </p>`);
+}
+
 export function showError(title, message) {
   showResult(`<div class="bg-red-100 dark:bg-red-950 border-red-400 dark:border-red-800 text-red-700 dark:text-red-200 border px-4 py-3 rounded-sm transition-opacity duration-300" role="alert">
       <strong class="font-bold">${escapeHtml(title)}</strong>

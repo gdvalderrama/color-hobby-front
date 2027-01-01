@@ -339,3 +339,52 @@ test('the star marks a paint as owned, and later searches show it', async ({ pag
   await page.getByRole('button', { name: 'I own Guilliman Blue' }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('color-approximator:owned')))).toEqual([]);
 });
+
+test('a note says when the form no longer matches the results', async ({ page }) => {
+  await loadPage(page);
+  await search(page, 'CPS', '#0370b1');
+  await expect(page.locator('#result')).toContainText('Guilliman Blue');
+  const note = page.locator('#stale-note');
+  await expect(note).toHaveCount(0);
+
+  await page.locator('#color').fill('#ff0000');
+  await expect(note).toContainText('Press Get Color!');
+  // Back to the searched values, in another spelling: the note goes away.
+  await page.locator('#color').fill('0370B1');
+  await expect(note).toHaveCount(0);
+
+  await page.locator('#paint_range_id').selectOption('VGC');
+  await expect(note).toBeVisible();
+  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await expect(page.locator('#result')).toContainText('Guilliman Blue');
+  await expect(note).toHaveCount(0);
+});
+
+test('the stale note also shows for a color from the paint lookup and a removed range', async ({ page }) => {
+  await loadPage(page, {
+    url: '/?range=CPS,VGC&color=%230370b1',
+    respond: body => (body.list_paints ? { json: PAINTS } : searchAnswer(body)),
+  });
+  await expect(page.locator('#result section')).toHaveCount(2);
+  const note = page.locator('#stale-note');
+
+  await page.locator('#extra-ranges button').click();
+  await expect(note).toBeVisible();
+  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await expect(page.locator('#result')).toContainText('Closest matches');
+  await expect(note).toHaveCount(0);
+
+  await page.getByText('Start from a paint you own').click();
+  await page.locator('#source_range_id').selectOption('CPS');
+  await page.locator('#source_paint').fill('Abaddon Black (Base)');
+  await expect(page.locator('#color')).toHaveValue('#231f20');
+  await expect(note).toBeVisible();
+});
+
+test('an error leaves no stale note behind', async ({ page }) => {
+  await loadPage(page, { respond: () => ({ status: 500, json: { error: 'Broken' } }) });
+  await search(page, 'CPS', '#0370b1');
+  await expect(page.locator('#result [role=alert]')).toContainText('Broken');
+  await page.locator('#color').fill('#ff0000');
+  await expect(page.locator('#stale-note')).toHaveCount(0);
+});
