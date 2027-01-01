@@ -311,3 +311,13 @@ test('chunk splits a list into parts of the given size', async () => {
   assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
   assert.deepEqual(chunk([], 10), []);
 });
+
+test('addRecentColor puts the new color first, without repeats, at most six', async () => {
+  const { addRecentColor } = await import('../assets/js/app/helpers.js');
+  assert.deepEqual(addRecentColor(['#111111', '#222222'], '#222222'), ['#222222', '#111111']);
+  assert.deepEqual(addRecentColor(['#111111'], 'ABC'), ['#aabbcc', '#111111']);
+  assert.deepEqual(addRecentColor(['#111111', 'nope', 42, '#111111'], null), ['#111111']);
+  const many = Array.from({ length: 6 }, (_, i) => `#00000${i}`);
+  assert.deepEqual(addRecentColor(many, '#ffffff'), ['#ffffff', ...many.slice(0, 5)]);
+  assert.deepEqual(addRecentColor('not a list', '#123456'), ['#123456']);
+});

@@ -568,3 +568,32 @@ test('the star on a brand card marks the paint in its own range', async ({ page 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('color-approximator:owned'))))
     .toEqual(['WTP|Guilliman Blue|Glaze']);
 });
+
+test('recent colors show after a search and fill the color field', async ({ page }) => {
+  await loadPage(page);
+  const row = page.getByRole('list', { name: 'Recent colors' });
+  await expect(row).toBeHidden();
+  await search(page, 'CPS', '#0370b1');
+  await expect(page.locator('#result [data-card]').first()).toBeVisible();
+  await search(page, 'CPS', '#a134eb');
+  await expect(row.getByRole('button')).toHaveCount(2);
+  // The newest color comes first.
+  await expect(row.getByRole('button').first()).toHaveAccessibleName('Use #a134eb');
+
+  await page.reload();
+  await expect(row.getByRole('button')).toHaveCount(2);
+  await row.getByRole('button', { name: 'Use #0370b1' }).click();
+  await expect(page.locator('#color')).toHaveValue('#0370b1');
+  await expect(page.getByRole('button', { name: 'Open color picker' })).toHaveCSS('background-color', 'rgb(3, 112, 177)');
+
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(row).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('color-approximator:recent'))).toBe('[]');
+});
+
+test('a failed search does not add its color to the recent colors', async ({ page }) => {
+  await loadPage(page, { respond: () => ({ status: 500, json: { error: 'Broken' } }) });
+  await search(page, 'CPS', '#0370b1');
+  await expect(page.locator('#result [role=alert]')).toContainText('Broken');
+  await expect(page.getByRole('list', { name: 'Recent colors' })).toBeHidden();
+});

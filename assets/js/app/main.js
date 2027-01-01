@@ -12,6 +12,7 @@ import { showResult, showError, setLoading, setStale, scrollToResult, initCopyBu
 import { updateSourceRanges, initSourcePaint } from './source-paint.js';
 import { saveState, loadState } from './state.js';
 import { isOwned, onlyOwned, initOwnedButtons, initOwnedFilter } from './owned.js';
+import { rememberColor, initRecentColors } from './recent.js';
 
 const form = document.getElementById('color-form');
 const colorInput = document.getElementById('color');
@@ -90,6 +91,7 @@ async function search(event) {
   shownSearch = currentSearchKey();
   scrollToResult();
   saveState(ranges, color);
+  rememberColor(color);
 }
 
 // Fills the form from the URL and the last search. Returns true when the URL
@@ -131,6 +133,7 @@ initOwnedButtons();
 // Turning the filter on or off runs the search again when there are results.
 initOwnedFilter(() => { if (shownSearch !== null) form.requestSubmit(); });
 initSourcePaint();
+initRecentColors();
 form.addEventListener('submit', search);
 form.addEventListener('input', updateStale);
 form.addEventListener('change', updateStale);

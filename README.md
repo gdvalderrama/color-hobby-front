@@ -13,6 +13,7 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 - Compare up to three paint ranges in one search
 - Remembers the last search, and puts it in the URL so you can share a link to it
 - Mark the paints you own with the star on a result card; later results show them as Owned. The list stays in the browser (`localStorage`)
+- The colors of the last 6 searches show as swatches under the color field; a click uses the color again. The list stays in the browser (`localStorage`) and has a Clear button
 - Search a whole brand: each brand with two or more ranges has an "All <brand> ranges" option. The search covers all its ranges (in requests of at most 10 ranges, the API limit) and shows the closest paints over all of them, each with its range
 - Once you own a paint, "Only show paints I own" limits the results to your paints. The search then asks the API for the 10 closest paints of each range (its largest limit) and shows up to 3 owned ones
 - Follows the system light or dark setting
@@ -37,7 +38,7 @@ The paint range options in `index.html` are the fallback for when `GET /paint_ra
 
 `npm run test:e2e` runs the page tests in Chromium with [Playwright](https://playwright.dev/), with the color API stubbed. Run `npx playwright install chromium` once before the first run.
 
-The page code is in ES modules in `assets/js/app/`, with no build step. `main.js` starts the page; `helpers.js` holds the functions without DOM access that the unit tests check; `api.js`, `ranges.js`, `color-field.js`, `source-paint.js`, `results.js`, `owned.js`, `validation.js` and `state.js` each hold one part of the page.
+The page code is in ES modules in `assets/js/app/`, with no build step. `main.js` starts the page; `helpers.js` holds the functions without DOM access that the unit tests check; `api.js`, `ranges.js`, `color-field.js`, `source-paint.js`, `results.js`, `owned.js`, `recent.js`, `validation.js` and `state.js` each hold one part of the page.
 
 The color picker is [vanilla-picker](https://vanilla-picker.js.org/), copied to `assets/js/` because the page has no build step. After you update it in `package.json`, run `npm run vendor:picker` and commit the result. A test fails when the two copies differ.
 
