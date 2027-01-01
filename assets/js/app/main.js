@@ -5,7 +5,7 @@ import { postJson, fetchPaintRanges } from './api.js';
 import { validateInput, showFormWarning, initValidation } from './validation.js';
 import { setColor, initColorField } from './color-field.js';
 import { hasRange, rangeName, selectedRanges, setRanges, showRangeList, initRanges } from './ranges.js';
-import { showResult, showError, setLoading, scrollToResult, initCopyButtons } from './results.js';
+import { showResult, showError, setLoading, setStale, scrollToResult, initCopyButtons } from './results.js';
 import { updateSourceRanges, initSourcePaint } from './source-paint.js';
 import { saveState, loadState } from './state.js';
 import { isOwned, initOwnedButtons } from './owned.js';
@@ -15,6 +15,17 @@ const MATCH_LIMIT = 3;
 const form = document.getElementById('color-form');
 const colorInput = document.getElementById('color');
 const rangeSelect = document.getElementById('paint_range_id');
+
+// The ranges and color of the results on the page, or null when it shows none.
+let shownSearch = null;
+
+function currentSearchKey() {
+  return `${selectedRanges().join(',')}|${normalizeHex(colorInput.value)}`;
+}
+
+function updateStale() {
+  setStale(shownSearch !== null && currentSearchKey() !== shownSearch);
+}
 
 async function search(event) {
   event.preventDefault();
@@ -32,6 +43,7 @@ async function search(event) {
   }
 
   showFormWarning('');
+  shownSearch = null;
   setLoading(true);
 
   const ranges = selectedRanges();
@@ -61,6 +73,7 @@ async function search(event) {
       isOwned,
     ));
   }
+  shownSearch = currentSearchKey();
   scrollToResult();
   saveState(ranges, color);
 }
@@ -103,6 +116,9 @@ initCopyButtons();
 initOwnedButtons();
 initSourcePaint();
 form.addEventListener('submit', search);
+form.addEventListener('input', updateStale);
+form.addEventListener('change', updateStale);
+colorInput.addEventListener('colorchange', updateStale);
 
 // Set once the user changes the form, so a late restore never overwrites their input.
 let formTouched = false;

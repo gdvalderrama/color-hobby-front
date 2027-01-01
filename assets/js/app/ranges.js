@@ -69,6 +69,8 @@ function addExtraRange(value = '') {
   remove.addEventListener('click', () => {
     row.remove();
     updateAddRangeButton();
+    // Removing a row changes the search like picking a range does.
+    extraRanges.dispatchEvent(new Event('change', { bubbles: true }));
     // Keep the keyboard focus in the same part of the form.
     (addRangeButton.hidden ? rangeSelect : addRangeButton).focus();
   });
