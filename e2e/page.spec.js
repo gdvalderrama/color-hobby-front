@@ -143,7 +143,6 @@ test('choosing a paint you own fills in its color', async ({ page }) => {
   await page.locator('#source_range_id').selectOption('CPS');
   await expect(page.locator('#source_paint')).toBeEnabled();
   expect(requests[0]).toEqual({ paint_range_id: 'CPS', list_paints: true });
-  await expect(page.locator('#source_paint_list option')).toHaveAttribute('value', 'Abaddon Black (Base)');
   await page.locator('#source_paint').fill('abaddon black (base)');
   await expect(page.locator('#color')).toHaveValue('#231f20');
 });
@@ -183,7 +182,8 @@ test('picking ranges quickly never fills the paint list twice', async ({ page })
   for (const range of ['CPS', 'VGC', 'CPS']) await page.locator('#source_range_id').selectOption(range);
   await expect(page.locator('#source-paint-status')).toHaveText('1 paint loaded.');
   expect(requests.length).toBe(3);
-  await expect(page.locator('#source_paint_list option')).toHaveCount(1);
+  await page.locator('#source_paint').focus();
+  await expect(page.getByRole('listbox', { name: 'Paints' }).getByRole('option')).toHaveCount(1);
 });
 
 test('the lookup status stops naming a paint once the name changes', async ({ page }) => {
@@ -490,4 +490,39 @@ test('a range without owned paints says so when the filter is on', async ({ page
   await loadPage(page);
   await search(page, 'CPS', '#0370b1');
   await expect(page.locator('#result')).toContainText('None of the 10 closest paints in this range is marked as owned.');
+});
+
+test('the paint list shows a swatch for each paint and works with the keyboard', async ({ page }) => {
+  const paints = [
+    { name: 'Abaddon Black', paint_type: 'Base', paint_color: '#231f20' },
+    { name: 'Mephiston Red', paint_type: 'Base', paint_color: '#9a1115' },
+    { name: 'Evil Sunz Scarlet', paint_type: 'Layer', paint_color: '#c01411' },
+  ];
+  const requests = await loadPage(page, { respond: body => ({ json: body.list_paints ? paints : MATCHES }) });
+  await page.getByText('Start from a paint name').click();
+  await page.locator('#source_range_id').selectOption('CPS');
+  const input = page.getByRole('combobox', { name: 'Paint name' });
+  await expect(input).toBeEnabled();
+  await input.focus();
+  await expect(page.getByRole('listbox', { name: 'Paints' }).getByRole('option')).toHaveCount(3);
+  await expect(page.getByRole('listbox', { name: 'Paints' }).getByRole('option').nth(1).locator('span').first()).toHaveCSS('background-color', 'rgb(154, 17, 21)');
+
+  await input.fill('e');
+  // Names that start with the text come first.
+  await expect(page.getByRole('listbox', { name: 'Paints' }).getByRole('option'))
+    .toHaveText(['Evil Sunz Scarlet (Layer)', 'Abaddon Black (Base)', 'Mephiston Red (Base)']);
+  await input.press('ArrowUp');
+  await expect(input).toHaveAttribute('aria-activedescendant', 'source_paint_option_2');
+  await input.press('Enter');
+  await expect(input).toHaveValue('Mephiston Red (Base)');
+  await expect(page.locator('#color')).toHaveValue('#9a1115');
+  await expect(page.getByRole('listbox', { name: 'Paints' })).toBeHidden();
+  // Enter picked the paint and did not submit the form.
+  expect(requests.filter(r => !r.list_paints)).toHaveLength(0);
+
+  await input.fill('aba');
+  await page.getByRole('option', { name: 'Abaddon Black (Base)' }).click();
+  await expect(page.locator('#color')).toHaveValue('#231f20');
+  await input.press('Escape');
+  await expect(page.getByRole('listbox', { name: 'Paints' })).toBeHidden();
 });

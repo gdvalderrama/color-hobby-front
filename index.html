@@ -65,8 +65,11 @@
               </div>
               <div>
                 <label for="source_paint" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Paint name</label>
-                <input type="text" id="source_paint" list="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="text-field">
-                <datalist id="source_paint_list"></datalist>
+                <!-- A combobox with a swatch next to each paint; see app/source-paint.js. -->
+                <div class="relative">
+                  <input type="text" id="source_paint" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="text-field">
+                  <ul id="source_paint_list" role="listbox" aria-label="Paints" class="hidden absolute z-20 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 shadow-lg py-1"></ul>
+                </div>
                 <p id="source-paint-status" class="text-gray-600 dark:text-gray-300 text-xs mt-1" aria-live="polite"></p>
               </div>
             </div>
