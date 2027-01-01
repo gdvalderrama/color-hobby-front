@@ -209,3 +209,31 @@ test('readRangeResults returns null for an answer without results', () => {
   assert.equal(readRangeResults([{ name: 'A' }], ['CPS']), null);
   assert.equal(readRangeResults(null, ['CPS']), null);
 });
+
+test('buildRangeResults marks the closest paint over all ranges as the best match', () => {
+  const html = buildRangeResults([
+    { id: 'CPS', name: 'Citadel', ok: true, data: [
+      { name: 'A', paint_color: '#000000', difference: 3.2 },
+      { name: 'B', paint_color: '#000000', difference: 5 },
+    ] },
+    { id: 'MPA', name: 'Pro Acryl', ok: true, data: [
+      { name: 'C', paint_color: '#111111', difference: 1.4 },
+      { name: 'D', paint_color: '#111111', difference: 2 },
+    ] },
+  ]);
+  const [citadel, proAcryl] = html.split('<section>').slice(1);
+  assert.equal(proAcryl.match(/Best match/g).length, 1);
+  assert.doesNotMatch(proAcryl, /Best in this range/);
+  assert.doesNotMatch(citadel, /Best match/);
+  assert.equal(citadel.match(/Best in this range/g).length, 1);
+  // Only the overall best card has the blue border.
+  assert.equal(html.match(/border-blue-300/g).length, 1);
+});
+
+test('buildRangeResults marks no overall best when no paint has a numeric difference', () => {
+  const html = buildRangeResults([
+    { id: 'CPS', name: 'Citadel', ok: true, data: [{ name: 'A', paint_color: '#000000', difference: 'n/a' }] },
+  ]);
+  assert.doesNotMatch(html, /Best match/);
+  assert.match(html, /Best in this range/);
+});

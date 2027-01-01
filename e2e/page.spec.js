@@ -388,3 +388,17 @@ test('an error leaves no stale note behind', async ({ page }) => {
   await page.locator('#color').fill('#ff0000');
   await expect(page.locator('#stale-note')).toHaveCount(0);
 });
+
+test('in a comparison only the closest paint over all ranges is the best match', async ({ page }) => {
+  const closer = [{ ...MATCHES[0], name: 'Kantor Blue', difference: 1.2 }, MATCHES[1]];
+  await loadPage(page, {
+    url: '/?range=CPS,VGC&color=%230370b1',
+    respond: body => searchAnswer(body, id => ({ matches: id === 'VGC' ? closer : MATCHES })),
+  });
+  const sections = page.locator('#result section');
+  await expect(sections).toHaveCount(2);
+  await expect(sections.nth(0).locator('[data-card]').first()).toContainText('Best in this range');
+  await expect(sections.nth(0)).not.toContainText('Best match');
+  await expect(sections.nth(1).locator('[data-card]').first()).toContainText('Best match');
+  await expect(page.locator('#result')).toContainText('Closest over all ranges: Kantor Blue from Game Color');
+});
