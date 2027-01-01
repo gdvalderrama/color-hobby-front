@@ -12,10 +12,13 @@ const selectedColorPreview = document.getElementById('selected-color-preview');
 
 let picker;
 
+// Setting the value from code fires no input event, so this sends its own
+// colorchange event for the code that watches the field.
 export function setColor(hex, { fromPicker = false } = {}) {
   colorInput.value = hex;
   selectedColorPreview.style.backgroundColor = hex;
   if (!fromPicker) picker.setColor(hex, true);
+  colorInput.dispatchEvent(new Event('colorchange'));
 }
 
 export function initColorField() {
