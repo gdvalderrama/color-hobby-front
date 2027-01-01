@@ -1,10 +1,13 @@
 // Starts the page: connects the form to the other modules, fills it from the
 // URL or the last search, and loads the range list from the API.
-import { isHex, normalizeHex, buildResults, buildRangeResults, readRangeResults, keepOwned, MATCH_LIMIT, API_MATCH_LIMIT } from './helpers.js';
+import {
+  isHex, normalizeHex, buildResults, buildRangeResults, readRangeResults, keepOwned, mergeBrandSection, chunk, isBrandToken,
+  MATCH_LIMIT, API_MATCH_LIMIT, API_RANGE_LIMIT,
+} from './helpers.js';
 import { postJson, fetchPaintRanges } from './api.js';
 import { validateInput, showFormWarning, initValidation } from './validation.js';
 import { setColor, initColorField } from './color-field.js';
-import { hasRange, rangeName, selectedRanges, setRanges, showRangeList, initRanges } from './ranges.js';
+import { hasRange, rangeName, rangesOf, selectedRanges, setRanges, showRangeList, initRanges } from './ranges.js';
 import { showResult, showError, setLoading, setStale, scrollToResult, initCopyButtons } from './results.js';
 import { updateSourceRanges, initSourcePaint } from './source-paint.js';
 import { saveState, loadState } from './state.js';
@@ -46,35 +49,43 @@ async function search(event) {
 
   const ranges = selectedRanges();
   const color = colorInput.value;
-  // One request for all ranges, also for a single range, so there is only one
-  // answer format. skip_duplicates drops a paint with the same name and color
-  // as a closer match, such as the Air version of a Layer paint.
   // With "Only show paints I own" the search asks for as many matches as the
   // API sends and keeps the owned ones.
   const ownedOnly = onlyOwned();
   const limit = ownedOnly ? API_MATCH_LIMIT : MATCH_LIMIT;
-  const answer = await postJson({ paint_range_ids: ranges, color, limit, skip_duplicates: true });
+  // A whole brand stands for all its ranges. The API takes at most
+  // API_RANGE_LIMIT ranges per request, so a large brand needs several.
+  const ids = [...new Set(ranges.flatMap(rangesOf))];
+  const batches = chunk(ids, API_RANGE_LIMIT);
+  // skip_duplicates drops a paint with the same name and color as a closer
+  // match, such as the Air version of a Layer paint.
+  const answers = await Promise.all(batches.map(batch => postJson({ paint_range_ids: batch, color, limit, skip_duplicates: true })));
   setLoading(false);
 
-  const read = answer.ok ? readRangeResults(answer.data, ranges) : null;
-  const sections = read && ownedOnly ? keepOwned(read, isOwned) : read;
-  if (!sections) {
-    showError('Something went wrong.', answer.ok ? 'The server sent an unexpected answer.' : answer.message);
+  const failed = answers.find(answer => !answer.ok);
+  if (failed) {
+    showError('Something went wrong.', failed.message);
     return;
   }
+  const read = answers.map((answer, i) => readRangeResults(answer.data, batches[i]));
+  if (read.some(part => !part)) {
+    showError('Something went wrong.', 'The server sent an unexpected answer.');
+    return;
+  }
+  const byId = new Map(read.flat().map(section => [section.id, { ...section, name: rangeName(section.id) }]));
+  const merged = ranges.map(id => (isBrandToken(id)
+    ? mergeBrandSection(id, rangeName(id), rangesOf(id).map(rangeId => byId.get(rangeId)), ownedOnly ? Infinity : MATCH_LIMIT)
+    : byId.get(id)));
+  const sections = ownedOnly ? keepOwned(merged, isOwned) : merged;
   if (sections.every(section => !section.ok)) {
     showError('Something went wrong.', sections[0].message);
     return;
   }
 
-  if (ranges.length === 1) {
+  if (ranges.length === 1 && !isBrandToken(ranges[0])) {
     showResult(buildResults(sections[0].data, color, { rangeId: ranges[0], isOwned, emptyText: sections[0].emptyText }));
   } else {
-    showResult(buildRangeResults(
-      sections.map(section => ({ ...section, name: rangeName(section.id) })),
-      color,
-      isOwned,
-    ));
+    showResult(buildRangeResults(sections, color, isOwned));
   }
   shownSearch = currentSearchKey();
   scrollToResult();
