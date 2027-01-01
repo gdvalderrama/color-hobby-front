@@ -63,7 +63,7 @@
               </div>
               <div>
                 <label for="source_paint" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Paint name</label>
-                <input type="text" id="source_paint" list="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="bg-white dark:bg-gray-900 shadow-sm border border-gray-200 dark:border-gray-600 rounded-sm w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 dark:disabled:bg-gray-800">
+                <input type="text" id="source_paint" list="source_paint_list" autocomplete="off" disabled placeholder="Choose a range first" aria-describedby="source-paint-status" class="placeholder:text-gray-500 dark:placeholder:text-gray-400 bg-white dark:bg-gray-900 shadow-sm border border-gray-200 dark:border-gray-600 rounded-sm w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 dark:disabled:bg-gray-800">
                 <datalist id="source_paint_list"></datalist>
                 <p id="source-paint-status" class="text-gray-600 dark:text-gray-300 text-xs mt-1" aria-live="polite"></p>
               </div>
@@ -183,7 +183,7 @@
 
             <div>
               <label for="color" class="block text-gray-700 dark:text-gray-200 text-sm font-semibold mb-2">Color (hex code)</label>
-              <input type="text" id="color" name="color" placeholder="#0370b1" autocomplete="off" spellcheck="false" aria-describedby="color-feedback" class="bg-white dark:bg-gray-900 shadow-sm appearance-none border dark:border-gray-600 rounded-sm w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:shadow-md" value="" required pattern="#[0-9a-fA-F]{6}">
+              <input type="text" id="color" name="color" placeholder="For example #0370b1" autocomplete="off" spellcheck="false" aria-describedby="color-feedback" class="placeholder:text-gray-500 dark:placeholder:text-gray-400 bg-white dark:bg-gray-900 shadow-sm appearance-none border dark:border-gray-600 rounded-sm w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-hidden focus:ring-2 focus:ring-blue-500 transition duration-200 ease-in-out hover:shadow-md" value="" required pattern="#[0-9a-fA-F]{6}">
               <p class="text-red-600 dark:text-red-400 text-xs italic mt-1 hidden transition-opacity duration-300" id="color-feedback">
                 Enter a hex code like #0370b1 or #037.
               </p>
