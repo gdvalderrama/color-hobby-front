@@ -320,7 +320,6 @@ function addExtraRange(value = '') {
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = 'Remove';
-  remove.setAttribute('aria-label', 'Remove this range');
   remove.className = 'shrink-0 px-3 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-sm rounded-sm';
   remove.addEventListener('click', () => {
     row.remove();
@@ -332,8 +331,19 @@ function addExtraRange(value = '') {
   row.append(wrapper, remove);
   extraRanges.appendChild(row);
   updateAddRangeButton();
+  updateRemoveLabels();
   return select;
 }
+
+// Each Remove button names its range, so a screen reader can tell the rows apart.
+function updateRemoveLabels() {
+  for (const row of extraRanges.children) {
+    const { value } = row.querySelector('select');
+    row.querySelector('button').setAttribute('aria-label', value ? `Remove ${rangeName(value)}` : 'Remove this range');
+  }
+}
+
+extraRanges.addEventListener('change', updateRemoveLabels);
 
 function setRanges(ranges) {
   rangeSelect.value = ranges[0];
@@ -445,6 +455,8 @@ async function loadPaintRanges() {
     else if (placeholder) rangeSelect.value = '';
     copyRanges(sourceRangeSelect);
     extraSelects().forEach(copyRanges);
+    // The names can differ from the built-in list.
+    updateRemoveLabels();
     return true;
   } catch (err) {
     console.warn('Could not load paint ranges, using the built-in list', err);
