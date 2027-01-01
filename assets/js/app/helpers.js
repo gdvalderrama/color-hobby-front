@@ -195,6 +195,26 @@ export function buildRangeResults(sections, inputHex = '', isOwned = () => false
   </div>`;
 }
 
+// Reads the answer to a search with paint_range_ids:
+// { results: [{ paint_range_id, matches } or { paint_range_id, status, error }] }.
+// Returns one section per range in ranges, in that order, as
+// { id, ok: true, data } or { id, ok: false, message }, or null when the
+// answer does not have that shape.
+export function readRangeResults(answer, ranges) {
+  const results = answer?.results;
+  if (!Array.isArray(results)) return null;
+  const byId = new Map();
+  for (const result of results) {
+    if (typeof result?.paint_range_id === 'string') byId.set(result.paint_range_id.toUpperCase(), result);
+  }
+  return ranges.map(id => {
+    const result = byId.get(id.toUpperCase());
+    if (Array.isArray(result?.matches)) return { id, ok: true, data: result.matches };
+    const message = typeof result?.error === 'string' ? result.error : 'The server sent no result for this range.';
+    return { id, ok: false, message };
+  });
+}
+
 // The text shown for a paint in the name list. A range can have the same
 // name more than once (for example a Base and an Air version), so add the type.
 export function paintLabel(paint) {

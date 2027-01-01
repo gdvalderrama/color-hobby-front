@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
-  buildColorCard, buildResults, buildRangeResults, findBestOverall, ownedKey, paintLabel, findPaintByName, parseState,
+  buildColorCard, buildResults, buildRangeResults, findBestOverall, ownedKey, readRangeResults, paintLabel, findPaintByName, parseState,
 } from '../assets/js/app/helpers.js';
 
 test('isHex accepts only #RRGGBB', () => {
@@ -191,4 +191,21 @@ test('buildRangeResults asks about owned paints with the range of each section',
     { id: 'VGC', name: 'Game Color', ok: true, data: [{ name: 'A', paint_color: '#000000', difference: 2 }] },
   ], '', key => { asked.push(key); return false; });
   assert.deepEqual(asked, ['CPS|A|', 'VGC|A|']);
+});
+
+test('readRangeResults gives one section per range, in the order of the search', () => {
+  const answer = { results: [
+    { paint_range_id: 'XYZ', status: 404, error: "Unknown paint range 'XYZ'" },
+    { paint_range_id: 'cps', matches: [{ name: 'A' }] },
+  ] };
+  assert.deepEqual(readRangeResults(answer, ['CPS', 'XYZ', 'VGC']), [
+    { id: 'CPS', ok: true, data: [{ name: 'A' }] },
+    { id: 'XYZ', ok: false, message: "Unknown paint range 'XYZ'" },
+    { id: 'VGC', ok: false, message: 'The server sent no result for this range.' },
+  ]);
+});
+
+test('readRangeResults returns null for an answer without results', () => {
+  assert.equal(readRangeResults([{ name: 'A' }], ['CPS']), null);
+  assert.equal(readRangeResults(null, ['CPS']), null);
 });
