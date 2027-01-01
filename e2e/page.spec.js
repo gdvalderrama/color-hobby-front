@@ -293,3 +293,31 @@ test('a shared link to a range that only the API list has runs once that list ar
   await expect(page.locator('#paint_range_id')).toHaveValue('NEW');
   expect(requests).toEqual([{ paint_range_id: 'NEW', color: '#ff0000', limit: 3 }]);
 });
+
+test('the star marks a paint as owned, and later searches show it', async ({ page }) => {
+  await loadPage(page, { respond: body => ({ json: body.paint_range_id === 'CPS' ? MATCHES : [MATCHES[0]] }) });
+  await search(page, 'CPS', '#0370b1');
+  const card = page.locator('[data-card]').filter({ hasText: 'Guilliman Blue' });
+  const star = card.getByRole('button', { name: 'I own Guilliman Blue' });
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+  await expect(card.getByText('Owned', { exact: true })).toBeHidden();
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(star).toBeFocused();
+  await expect(card.getByText('Owned', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('color-approximator:owned'))))
+    .toEqual(['CPS|Guilliman Blue|Glaze']);
+
+  // Owned is per range: the same paint name in another range is not marked.
+  await page.reload();
+  await search(page, 'VGC', '#0370b1');
+  await expect(page.locator('#result')).toContainText('Guilliman Blue');
+  await expect(page.getByRole('button', { name: 'I own Guilliman Blue' })).toHaveAttribute('aria-pressed', 'false');
+  await search(page, 'CPS', '#0370b1');
+  await expect(page.getByRole('button', { name: 'I own Guilliman Blue' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-card]').filter({ hasText: 'Guilliman Blue' }).getByText('Owned', { exact: true })).toBeVisible();
+
+  // A second click removes the mark.
+  await page.getByRole('button', { name: 'I own Guilliman Blue' }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('color-approximator:owned')))).toEqual([]);
+});

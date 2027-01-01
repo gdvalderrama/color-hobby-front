@@ -8,6 +8,7 @@ import { hasRange, rangeName, selectedRanges, setRanges, showRangeList, initRang
 import { showResult, showError, setLoading, scrollToResult, initCopyButtons } from './results.js';
 import { updateSourceRanges, initSourcePaint } from './source-paint.js';
 import { saveState, loadState } from './state.js';
+import { isOwned, initOwnedButtons } from './owned.js';
 
 const MATCH_LIMIT = 3;
 
@@ -48,11 +49,12 @@ async function search(event) {
   }
 
   if (ranges.length === 1) {
-    showResult(buildResults(results[0].data, color));
+    showResult(buildResults(results[0].data, color, { rangeId: ranges[0], isOwned }));
   } else {
     showResult(buildRangeResults(
-      ranges.map((range, i) => ({ name: rangeName(range), ...results[i] })),
+      ranges.map((range, i) => ({ id: range, name: rangeName(range), ...results[i] })),
       color,
+      isOwned,
     ));
   }
   scrollToResult();
@@ -94,6 +96,7 @@ initValidation();
 initColorField();
 initRanges();
 initCopyButtons();
+initOwnedButtons();
 initSourcePaint();
 form.addEventListener('submit', search);
 

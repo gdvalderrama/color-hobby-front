@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
-  buildColorCard, buildResults, buildRangeResults, findBestOverall, paintLabel, findPaintByName, parseState,
+  buildColorCard, buildResults, buildRangeResults, findBestOverall, ownedKey, paintLabel, findPaintByName, parseState,
 } from '../assets/js/app/helpers.js';
 
 test('isHex accepts only #RRGGBB', () => {
@@ -166,4 +166,29 @@ test('buildResults leaves out the searched color when it is not a valid hex', ()
   const html = buildResults({ name: 'A', paint_color: '#000000', difference: 1 }, '" onload="x');
   assert.doesNotMatch(html, /Your color/);
   assert.doesNotMatch(html, /onload/);
+});
+
+test('ownedKey joins the range, the name and the type', () => {
+  assert.equal(ownedKey('CPS', { name: ' Abaddon Black ', paint_type: 'Base' }), 'CPS|Abaddon Black|Base');
+  assert.equal(ownedKey('VGC', { name: 'Black' }), 'VGC|Black|');
+});
+
+test('a card has a star button and an Owned badge only when it knows the range', () => {
+  const paint = { name: 'Abaddon "Black"', paint_type: 'Base', paint_color: '#231f20', difference: 1 };
+  assert.doesNotMatch(buildColorCard(paint), /data-own=/);
+  const notOwned = buildColorCard(paint, 0, '', { rangeId: 'CPS', isOwned: () => false });
+  assert.match(notOwned, /data-own="CPS\|Abaddon &quot;Black&quot;\|Base" aria-pressed="false" aria-label="I own Abaddon &quot;Black&quot;"/);
+  assert.match(notOwned, /class="hidden [^"]*">Owned</);
+  const owned = buildColorCard(paint, 0, '', { rangeId: 'CPS', isOwned: key => key === 'CPS|Abaddon "Black"|Base' });
+  assert.match(owned, /aria-pressed="true"/);
+  assert.match(owned, /data-owned-badge class="text-xs/);
+});
+
+test('buildRangeResults asks about owned paints with the range of each section', () => {
+  const asked = [];
+  buildRangeResults([
+    { id: 'CPS', name: 'Citadel', ok: true, data: [{ name: 'A', paint_color: '#000000', difference: 1 }] },
+    { id: 'VGC', name: 'Game Color', ok: true, data: [{ name: 'A', paint_color: '#000000', difference: 2 }] },
+  ], '', key => { asked.push(key); return false; });
+  assert.deepEqual(asked, ['CPS|A|', 'VGC|A|']);
 });

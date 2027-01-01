@@ -12,6 +12,7 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 - Shows the three closest paints with a swatch next to your color, a copy button for the hex code, and the CIEDE2000 difference in words
 - Compare up to three paint ranges in one search (one API request per range)
 - Remembers the last search, and puts it in the URL so you can share a link to it
+- Mark the paints you own with the star on a result card; later results show them as Owned. The list stays in the browser (`localStorage`)
 - Follows the system light or dark setting
 - Shows the API's error message, for example for an unknown range
 
@@ -34,7 +35,7 @@ The paint range options in `index.html` are the fallback for when `GET /paint_ra
 
 `npm run test:e2e` runs the page tests in Chromium with [Playwright](https://playwright.dev/), with the color API stubbed. Run `npx playwright install chromium` once before the first run.
 
-The page code is in ES modules in `assets/js/app/`, with no build step. `main.js` starts the page; `helpers.js` holds the functions without DOM access that the unit tests check; `api.js`, `ranges.js`, `color-field.js`, `source-paint.js`, `results.js`, `validation.js` and `state.js` each hold one part of the page.
+The page code is in ES modules in `assets/js/app/`, with no build step. `main.js` starts the page; `helpers.js` holds the functions without DOM access that the unit tests check; `api.js`, `ranges.js`, `color-field.js`, `source-paint.js`, `results.js`, `owned.js`, `validation.js` and `state.js` each hold one part of the page.
 
 The color picker is [vanilla-picker](https://vanilla-picker.js.org/), copied to `assets/js/` because the page has no build step. After you update it in `package.json`, run `npm run vendor:picker` and commit the result. A test fails when the two copies differ.
 
