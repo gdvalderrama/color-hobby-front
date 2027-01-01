@@ -6,6 +6,9 @@ const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const RANGE_ID_RE = /^[A-Z0-9]{2,5}$/;
 // How many paint ranges one search can compare.
 export const MAX_RANGES = 3;
+// How many matches a range shows, and how many the API can send (its limit).
+export const MATCH_LIMIT = 3;
+export const API_MATCH_LIMIT = 10;
 
 export function isHex(value) {
   return HEX_RE.test(String(value ?? ''));
@@ -189,7 +192,7 @@ function buildFootnote(inputHex, withStars) {
 // ownership is { rangeId, isOwned(key) }, as for buildColorCard.
 export function buildResults(data, inputHex = '', ownership = {}) {
   const colors = toColorList(data);
-  if (colors.length === 0) return buildNotice('No matching paint found in this range.');
+  if (colors.length === 0) return buildNotice(ownership.emptyText || 'No matching paint found in this range.');
   return `<div class="transition-opacity duration-150">
     ${buildInputColor(inputHex)}
     <h2 class="text-gray-700 dark:text-gray-200 font-semibold mb-3">Closest match${colors.length > 1 ? 'es' : ''}:</h2>
@@ -232,7 +235,7 @@ export function buildRangeResults(sections, inputHex = '', isOwned = () => false
       return `<section>${heading}<div class="bg-red-100 dark:bg-red-950 border border-red-400 dark:border-red-800 text-red-700 dark:text-red-200 px-4 py-3 rounded-sm" role="alert">${escapeHtml(section.message || 'Something went wrong.')}</div></section>`;
     }
     const colors = toColorList(section.data);
-    const body = colors.length ? buildCards(colors, inputHex, { rangeId: section.id, isOwned }, best?.paint ?? null) : buildNotice('No matching paint found in this range.');
+    const body = colors.length ? buildCards(colors, inputHex, { rangeId: section.id, isOwned }, best?.paint ?? null) : buildNotice(section.emptyText || 'No matching paint found in this range.');
     return `<section>${heading}${body}</section>`;
   });
   // Two or three ranges sit side by side on a wide screen. index.html widens
@@ -245,6 +248,16 @@ export function buildRangeResults(sections, inputHex = '', isOwned = () => false
     <div class="grid gap-6 ${grid}">${parts.join('')}</div>
     ${buildFootnote(inputHex, sections.some(section => section.id))}
   </div>`;
+}
+
+// Keeps the paints of each section that isOwned(key) accepts, at most limit
+// of them. A section with none gets emptyText for its notice.
+export function keepOwned(sections, isOwned, limit = MATCH_LIMIT) {
+  return sections.map(section => {
+    if (!section.ok) return section;
+    const data = toColorList(section.data).filter(paint => isOwned(ownedKey(section.id, paint))).slice(0, limit);
+    return data.length ? { ...section, data } : { ...section, data, emptyText: `None of the ${API_MATCH_LIMIT} closest paints in this range is marked as owned.` };
+  });
 }
 
 // Reads the answer to a search with paint_range_ids:

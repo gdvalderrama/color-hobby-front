@@ -451,3 +451,43 @@ test.describe('on a Pixel 10a', () => {
     expect(card.bottom).toBeLessThanOrEqual(923);
   });
 });
+
+test('Only show paints I own asks for ten matches and keeps the owned ones', async ({ page }) => {
+  const ten = Array.from({ length: 10 }, (_, i) => ({ name: `Paint ${i}`, paint_type: 'Base', paint_color: '#123456', difference: i + 1 }));
+  const requests = await loadPage(page, {
+    respond: body => searchAnswer(body, () => ({ matches: ten.slice(0, body.limit) })),
+  });
+  const filter = page.getByLabel('Only show paints I own');
+  // No owned paints yet, so there is nothing to filter.
+  await expect(filter).toBeHidden();
+  await search(page, 'CPS', '#0370b1');
+  await page.getByRole('button', { name: 'I own Paint 1' }).click();
+  await expect(filter).toBeVisible();
+
+  // Paint 7 is not in the first three, but it is in the ten closest.
+  await page.evaluate(() => localStorage.setItem('color-approximator:owned', JSON.stringify(['CPS|Paint 1|Base', 'CPS|Paint 7|Base'])));
+  await page.reload();
+  await page.getByLabel('Only show paints I own').check();
+  await search(page, 'CPS', '#0370b1');
+  await expect(page.locator('#result [data-card]')).toHaveCount(2);
+  await expect(page.locator('#result [data-card]')).toContainText(['Paint 1', 'Paint 7']);
+  expect(requests.at(-1).limit).toBe(10);
+
+  // The choice stays after a reload, and turning it off searches again with the normal limit.
+  await page.reload();
+  await expect(page.getByLabel('Only show paints I own')).toBeChecked();
+  await search(page, 'CPS', '#0370b1');
+  await page.getByLabel('Only show paints I own').uncheck();
+  await expect(page.locator('#result [data-card]')).toHaveCount(3);
+  expect(requests.at(-1).limit).toBe(3);
+});
+
+test('a range without owned paints says so when the filter is on', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('color-approximator:owned', JSON.stringify(['CPS|Somebody Else|Base']));
+    localStorage.setItem('color-approximator:owned-only', 'true');
+  });
+  await loadPage(page);
+  await search(page, 'CPS', '#0370b1');
+  await expect(page.locator('#result')).toContainText('None of the 10 closest paints in this range is marked as owned.');
+});

@@ -256,3 +256,21 @@ test('a comparison sets the number of columns for the wide layout', () => {
   assert.match(buildRangeResults([section('A'), section('B')]), /data-columns="2"[\s\S]*lg:grid-cols-2/);
   assert.match(buildRangeResults([section('A'), section('B'), section('C')]), /data-columns="3"[\s\S]*lg:grid-cols-3/);
 });
+
+test('keepOwned keeps the owned paints of each range, at most three', async () => {
+  const { keepOwned, ownedKey } = await import('../assets/js/app/helpers.js');
+  const paints = n => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, paint_type: 'Base', paint_color: '#111111', difference: i }));
+  const owned = new Set(['A|P1|Base', 'A|P4|Base', 'A|P5|Base', 'A|P9|Base']);
+  const sections = [
+    { id: 'A', ok: true, data: paints(10) },
+    { id: 'B', ok: true, data: paints(10) },
+    { id: 'C', ok: false, message: 'Broken' },
+  ];
+  const [a, b, c] = keepOwned(sections, key => owned.has(key));
+  assert.deepEqual(a.data.map(p => p.name), ['P1', 'P4', 'P5']);
+  assert.equal(a.emptyText, undefined);
+  assert.deepEqual(b.data, []);
+  assert.match(b.emptyText, /None of the 10 closest paints in this range is marked as owned/);
+  assert.equal(c, sections[2]);
+  assert.equal(ownedKey('A', paints(2)[1]), 'A|P1|Base');
+});
