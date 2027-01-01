@@ -55,12 +55,12 @@ async function loadPage(page, { url = '/', respond = body => searchAnswer(body),
 async function search(page, range, color) {
   await page.locator('#paint_range_id').selectOption(range);
   await page.locator('#color').fill(color);
-  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await page.getByRole('button', { name: 'Find matches' }).click();
 }
 
 test('submitting an empty form shows the field errors and sends no request', async ({ page }) => {
   const requests = await loadPage(page);
-  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await page.getByRole('button', { name: 'Find matches' }).click();
   await expect(page.locator('#paint_range_id-feedback')).toBeVisible();
   await expect(page.locator('#color-feedback')).toBeVisible();
   await expect(page.locator('#form-warning')).toContainText('Check the form');
@@ -70,7 +70,7 @@ test('submitting an empty form shows the field errors and sends no request', asy
 
 test('the form warning goes away once both fields are valid', async ({ page }) => {
   await loadPage(page);
-  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await page.getByRole('button', { name: 'Find matches' }).click();
   await page.locator('#paint_range_id').selectOption('CPS');
   await expect(page.locator('#form-warning')).toBeVisible();
   await page.locator('#color').fill('#0370b1');
@@ -114,7 +114,7 @@ test('the error of a range is shown to the user', async ({ page }) => {
   await loadPage(page, { respond: body => searchAnswer(body, id => ({ status: 404, error: `Unknown paint range '${id}'` })) });
   await search(page, 'CPS', '#0370b1');
   await expect(page.locator('#result [role=alert]')).toContainText("Unknown paint range 'CPS'");
-  await expect(page.getByRole('button', { name: 'Get Color!' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Find matches' })).toBeEnabled();
 });
 
 test('the error of a failed request is shown to the user', async ({ page }) => {
@@ -139,7 +139,7 @@ test('a shared link fills the form and runs the search', async ({ page }) => {
 
 test('choosing a paint you own fills in its color', async ({ page }) => {
   const requests = await loadPage(page, { respond: body => ({ json: body.list_paints ? PAINTS : MATCHES }) });
-  await page.getByText('Start from a paint you own').click();
+  await page.getByText('Start from a paint name').click();
   await page.locator('#source_range_id').selectOption('CPS');
   await expect(page.locator('#source_paint')).toBeEnabled();
   expect(requests[0]).toEqual({ paint_range_id: 'CPS', list_paints: true });
@@ -152,7 +152,7 @@ test('paint lookup shows the API error message', async ({ page }) => {
   await loadPage(page, {
     respond: () => ({ status: 400, json: { error: 'Invalid paint_range_id: expected 2 to 5 uppercase letters or digits' } }),
   });
-  await page.getByText('Start from a paint you own').click();
+  await page.getByText('Start from a paint name').click();
   await page.locator('#source_range_id').selectOption('CPS');
   await expect(page.locator('#source-paint-status')).toContainText('Could not load the paints: Invalid paint_range_id');
   await expect(page.locator('#source_paint')).toBeDisabled();
@@ -164,7 +164,7 @@ test('the paint name hint matches the state of the field', async ({ page }) => {
       ? { json: PAINTS }
       : { status: 502, json: { error: 'Could not fetch paints from the paint provider' } }),
   });
-  await page.getByText('Start from a paint you own').click();
+  await page.getByText('Start from a paint name').click();
   const source = page.locator('#source_range_id');
   const input = page.locator('#source_paint');
   await source.selectOption('CPS');
@@ -179,7 +179,7 @@ test('the paint name hint matches the state of the field', async ({ page }) => {
 
 test('picking ranges quickly never fills the paint list twice', async ({ page }) => {
   const requests = await loadPage(page, { respond: () => ({ json: PAINTS, delay: 300 }) });
-  await page.getByText('Start from a paint you own').click();
+  await page.getByText('Start from a paint name').click();
   for (const range of ['CPS', 'VGC', 'CPS']) await page.locator('#source_range_id').selectOption(range);
   await expect(page.locator('#source-paint-status')).toHaveText('1 paint loaded.');
   expect(requests.length).toBe(3);
@@ -188,7 +188,7 @@ test('picking ranges quickly never fills the paint list twice', async ({ page })
 
 test('the lookup status stops naming a paint once the name changes', async ({ page }) => {
   await loadPage(page, { respond: () => ({ json: PAINTS }) });
-  await page.getByText('Start from a paint you own').click();
+  await page.getByText('Start from a paint name').click();
   await page.locator('#source_range_id').selectOption('CPS');
   const input = page.locator('#source_paint');
   await input.fill('Abaddon Black');
@@ -249,7 +249,7 @@ test('a search in several ranges sends one request for all of them and shows a s
   await expect(extra, 'the new select gets the focus').toBeFocused();
   await extra.selectOption('VGC');
   await page.locator('#color').fill('#0370b1');
-  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await page.getByRole('button', { name: 'Find matches' }).click();
   await expect(page.locator('#result section h2')).toHaveText(['Citadel Painting System', 'Game Color']);
   await expect(page.locator('#result')).toContainText('Could not fetch paints from the paint provider');
   expect(requests.map(r => r.paint_range_ids)).toEqual([['CPS', 'VGC']]);
@@ -262,7 +262,7 @@ test('the same range picked twice is searched once', async ({ page }) => {
   await page.locator('#add-range').click();
   await page.locator('#extra-ranges select').selectOption('CPS');
   await page.locator('#color').fill('#0370b1');
-  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await page.getByRole('button', { name: 'Find matches' }).click();
   await expect(page.locator('#result')).toContainText('Closest matches:');
   expect(requests.map(r => r.paint_range_ids)).toEqual([['CPS']]);
 });
@@ -348,14 +348,14 @@ test('a note says when the form no longer matches the results', async ({ page })
   await expect(note).toHaveCount(0);
 
   await page.locator('#color').fill('#ff0000');
-  await expect(note).toContainText('Press Get Color!');
+  await expect(note).toContainText('Press Find matches');
   // Back to the searched values, in another spelling: the note goes away.
   await page.locator('#color').fill('0370B1');
   await expect(note).toHaveCount(0);
 
   await page.locator('#paint_range_id').selectOption('VGC');
   await expect(note).toBeVisible();
-  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await page.getByRole('button', { name: 'Find matches' }).click();
   await expect(page.locator('#result')).toContainText('Guilliman Blue');
   await expect(note).toHaveCount(0);
 });
@@ -370,11 +370,11 @@ test('the stale note also shows for a color from the paint lookup and a removed 
 
   await page.locator('#extra-ranges button').click();
   await expect(note).toBeVisible();
-  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await page.getByRole('button', { name: 'Find matches' }).click();
   await expect(page.locator('#result')).toContainText('Closest matches');
   await expect(note).toHaveCount(0);
 
-  await page.getByText('Start from a paint you own').click();
+  await page.getByText('Start from a paint name').click();
   await page.locator('#source_range_id').selectOption('CPS');
   await page.locator('#source_paint').fill('Abaddon Black (Base)');
   await expect(page.locator('#color')).toHaveValue('#231f20');

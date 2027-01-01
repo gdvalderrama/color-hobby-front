@@ -24,7 +24,7 @@ export function setStale(stale) {
   }
   if (note) return;
   results.insertAdjacentHTML('afterbegin', `<p id="stale-note" class="mb-4 bg-blue-50 dark:bg-blue-950 border border-blue-300 dark:border-blue-800 text-blue-800 dark:text-blue-200 px-4 py-3 rounded-sm">
-    These results are for your last search. Press Get Color! to search with the new values.
+    These results are for your last search. Press Find matches to search with the new values.
   </p>`);
 }
 
