@@ -49,7 +49,9 @@ The page has a Content-Security-Policy in a meta tag in `index.html`. If the API
 
 ## Deployment
 
-This repository is configured as a GitHub Pages publishing source.
-Changes pushed to the `main` branch are automatically deployed to https://guiomar.xyz/color-hobby-front/.
+The `Pages` workflow (`.github/workflows/pages.yml`) deploys every push to `main` to https://guiomar.xyz/color-hobby-front/.
+It runs `node scripts/build-site.mjs _site <sha>`, which copies `index.html` and `assets/` and adds `?v=<sha>` to every local script, stylesheet and module import.
+GitHub Pages caches files for four hours, so without the version a browser can mix old and new modules after a deploy.
+The Pages source in the repository settings must be "GitHub Actions".
 
 This can be changed in the repository settings.
