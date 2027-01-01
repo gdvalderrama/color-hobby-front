@@ -1,0 +1,295 @@
+// The main flows of the page, in Chromium with the color API stubbed.
+const { test, expect } = require('@playwright/test');
+
+const API = /execute-api\.eu-west-1\.amazonaws\.com/;
+const STORAGE_KEY = 'color-approximator:last';
+
+const MATCHES = [
+  { name: 'Guilliman Blue', paint_type: 'Glaze', paint_color: '#007ac3', difference: 4.01 },
+  { name: 'Ahriman Blue', paint_type: 'Layer', paint_color: '#1f8c9c', difference: 9.2 },
+];
+
+const RANGES = {
+  paint_ranges: [
+    { id: 'CPS', brand: 'Citadel', name: 'Citadel Painting System' },
+    { id: 'NEW', brand: 'New Brand', name: 'New <b>Range</b>' },
+  ],
+};
+
+const PAINTS = [{ name: 'Abaddon Black', paint_type: 'Base', paint_color: '#231f20' }];
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Opens the page with the API stubbed and returns the POST bodies it sends.
+// respond(body) gives { status, json, delay } for each POST. paintRanges()
+// gives the answer to GET /paint_ranges; without it that request fails, so
+// the page keeps the built-in list. saved goes into localStorage first.
+async function loadPage(page, { url = '/', respond = () => ({ json: MATCHES }), paintRanges, saved } = {}) {
+  const requests = [];
+  if (saved) {
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(saved)]);
+  }
+  await page.route(API, async route => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      const answer = paintRanges ? await paintRanges() : { status: 503, json: {} };
+      await route.fulfill(answer);
+      return;
+    }
+    const body = request.postDataJSON();
+    requests.push(body);
+    const { status = 200, json, delay = 0 } = await respond(body);
+    if (delay) await wait(delay);
+    await route.fulfill({ status, json });
+  });
+  await page.goto(url);
+  return requests;
+}
+
+async function search(page, range, color) {
+  await page.locator('#paint_range_id').selectOption(range);
+  await page.locator('#color').fill(color);
+  await page.getByRole('button', { name: 'Get Color!' }).click();
+}
+
+test('submitting an empty form shows the field errors and sends no request', async ({ page }) => {
+  const requests = await loadPage(page);
+  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await expect(page.locator('#paint_range_id-feedback')).toBeVisible();
+  await expect(page.locator('#color-feedback')).toBeVisible();
+  await expect(page.locator('#form-warning')).toContainText('Check the form');
+  await expect(page.locator('#result')).toBeEmpty();
+  expect(requests).toEqual([]);
+});
+
+test('the form warning goes away once both fields are valid', async ({ page }) => {
+  await loadPage(page);
+  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await page.locator('#paint_range_id').selectOption('CPS');
+  await expect(page.locator('#form-warning')).toBeVisible();
+  await page.locator('#color').fill('#0370b1');
+  await expect(page.locator('#form-warning')).toBeHidden();
+});
+
+test('a valid search sends the limit, shows the matches and saves the state', async ({ page }) => {
+  const requests = await loadPage(page);
+  await search(page, 'CPS', '0370B1');
+  await expect(page.locator('#result')).toContainText('Closest matches');
+  await expect(page.locator('#result')).toContainText('Guilliman Blue');
+  await expect(page.locator('#result')).toContainText('Best match');
+  expect(requests).toEqual([{ paint_range_id: 'CPS', color: '#0370b1', limit: 3 }]);
+  expect(new URL(page.url()).searchParams.get('color')).toBe('#0370b1');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), STORAGE_KEY))
+    .toEqual({ range: 'CPS', color: '#0370b1' });
+});
+
+test('the copy button keeps its label for the full delay after a second click', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    window.copied = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async text => { window.copied.push(text); } },
+    });
+  });
+  await loadPage(page);
+  await search(page, 'CPS', '#0370b1');
+  const button = page.locator('#result button[data-copy]').first();
+  await button.click();
+  await page.clock.runFor(1000);
+  await button.click();
+  await page.clock.runFor(700);
+  expect(await page.evaluate(() => window.copied)).toEqual(['#007ac3', '#007ac3']);
+  await expect(button).toHaveText('Copied!');
+  await page.clock.runFor(900);
+  await expect(button).toHaveText('Copy');
+});
+
+test('an API error message is shown to the user', async ({ page }) => {
+  await loadPage(page, { respond: () => ({ status: 404, json: { error: "Unknown paint range 'CPS'" } }) });
+  await search(page, 'CPS', '#0370b1');
+  await expect(page.locator('#result')).toContainText("Unknown paint range 'CPS'");
+  await expect(page.getByRole('button', { name: 'Get Color!' })).toBeEnabled();
+});
+
+test('a shared link fills the form and runs the search', async ({ page }) => {
+  const requests = await loadPage(page, { url: '/?range=VGC&color=%23ff0000', respond: () => ({ json: MATCHES[0] }) });
+  await expect(page.locator('#result')).toContainText('Closest match:');
+  await expect(page.locator('#paint_range_id')).toHaveValue('VGC');
+  await expect(page.locator('#color')).toHaveValue('#ff0000');
+  expect(requests.length).toBe(1);
+});
+
+test('choosing a paint you own fills in its color', async ({ page }) => {
+  const requests = await loadPage(page, { respond: body => ({ json: body.list_paints ? PAINTS : MATCHES }) });
+  await page.getByText('Start from a paint you own').click();
+  await page.locator('#source_range_id').selectOption('CPS');
+  await expect(page.locator('#source_paint')).toBeEnabled();
+  expect(requests[0]).toEqual({ paint_range_id: 'CPS', list_paints: true });
+  await expect(page.locator('#source_paint_list option')).toHaveAttribute('value', 'Abaddon Black (Base)');
+  await page.locator('#source_paint').fill('abaddon black (base)');
+  await expect(page.locator('#color')).toHaveValue('#231f20');
+});
+
+test('paint lookup shows the API error message', async ({ page }) => {
+  await loadPage(page, {
+    respond: () => ({ status: 400, json: { error: 'Invalid paint_range_id: expected 2 to 5 uppercase letters or digits' } }),
+  });
+  await page.getByText('Start from a paint you own').click();
+  await page.locator('#source_range_id').selectOption('CPS');
+  await expect(page.locator('#source-paint-status')).toContainText('Could not load the paints: Invalid paint_range_id');
+  await expect(page.locator('#source_paint')).toBeDisabled();
+});
+
+test('the paint name hint matches the state of the field', async ({ page }) => {
+  await loadPage(page, {
+    respond: body => (body.paint_range_id === 'CPS'
+      ? { json: PAINTS }
+      : { status: 502, json: { error: 'Could not fetch paints from the paint provider' } }),
+  });
+  await page.getByText('Start from a paint you own').click();
+  const source = page.locator('#source_range_id');
+  const input = page.locator('#source_paint');
+  await source.selectOption('CPS');
+  await expect(input).toHaveAttribute('placeholder', 'Start typing a paint name');
+  await source.selectOption('VGC');
+  await expect(page.locator('#source-paint-status')).toContainText('Could not load the paints');
+  await expect(input).toBeDisabled();
+  await expect(input).toHaveAttribute('placeholder', '');
+  await source.selectOption('');
+  await expect(input).toHaveAttribute('placeholder', 'Choose a range first');
+});
+
+test('picking ranges quickly never fills the paint list twice', async ({ page }) => {
+  const requests = await loadPage(page, { respond: () => ({ json: PAINTS, delay: 300 }) });
+  await page.getByText('Start from a paint you own').click();
+  for (const range of ['CPS', 'VGC', 'CPS']) await page.locator('#source_range_id').selectOption(range);
+  await expect(page.locator('#source-paint-status')).toHaveText('1 paint loaded.');
+  expect(requests.length).toBe(3);
+  await expect(page.locator('#source_paint_list option')).toHaveCount(1);
+});
+
+test('the lookup status stops naming a paint once the name changes', async ({ page }) => {
+  await loadPage(page, { respond: () => ({ json: PAINTS }) });
+  await page.getByText('Start from a paint you own').click();
+  await page.locator('#source_range_id').selectOption('CPS');
+  const input = page.locator('#source_paint');
+  await input.fill('Abaddon Black');
+  await expect(page.locator('#source-paint-status')).toContainText('Using Abaddon Black (Base)');
+  await input.fill('Abaddon Bl');
+  await expect(page.locator('#source-paint-status')).toHaveText('1 paint loaded.');
+});
+
+test('a link with only a color keeps the range from the last search', async ({ page }) => {
+  const requests = await loadPage(page, { url: '/?color=%23ff0000', saved: { range: 'VGC', color: '#000000' } });
+  await expect(page.locator('#paint_range_id')).toHaveValue('VGC');
+  await expect(page.locator('#color')).toHaveValue('#ff0000');
+  expect(requests, 'only a link with both values runs the search').toEqual([]);
+});
+
+test('without a link the last search is restored but not run', async ({ page }) => {
+  const requests = await loadPage(page, { saved: { range: 'CPS', color: '#0370b1' } });
+  await expect(page.locator('#paint_range_id')).toHaveValue('CPS');
+  await expect(page.locator('#color')).toHaveValue('#0370b1');
+  expect(requests).toEqual([]);
+});
+
+test('the range list from the API replaces the built-in options in both selects', async ({ page }) => {
+  await loadPage(page, { url: '/?range=CPS&color=%23112233', paintRanges: () => ({ json: RANGES }) });
+  for (const id of ['#paint_range_id', '#source_range_id']) {
+    await expect(page.locator(`${id} optgroup`)).toHaveCount(2);
+    expect(await page.locator(`${id} optgroup`).evaluateAll(groups => groups.map(g => g.label)))
+      .toEqual(['Citadel', 'New Brand']);
+    await expect(page.locator(`${id} option[value=""]`)).toHaveText('Choose a paint range...');
+  }
+  await expect(page.locator('#paint_range_id')).toHaveValue('CPS');
+  await expect(page.locator('#paint_range_id option[value="NEW"]')).toHaveText('New <b>Range</b>');
+  await expect(page.locator('b')).toHaveCount(0);
+});
+
+test('a range that the API list does not have is not swapped for another range', async ({ page }) => {
+  await loadPage(page, { url: '/?range=VGC', paintRanges: () => ({ json: RANGES }) });
+  await expect(page.locator('#paint_range_id optgroup')).toHaveCount(2);
+  await expect(page.locator('#paint_range_id')).toHaveValue('');
+});
+
+test('a failed range request keeps the built-in options', async ({ page }) => {
+  await loadPage(page);
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('#paint_range_id option')).toHaveCount(63);
+  await expect(page.locator('#source_range_id option')).toHaveCount(63);
+});
+
+test('a search in several ranges sends one request per range and shows a section for each', async ({ page }) => {
+  const requests = await loadPage(page, {
+    respond: body => (body.paint_range_id === 'VGC'
+      ? { status: 502, json: { error: 'Could not fetch paints from the paint provider' } }
+      : { json: MATCHES }),
+  });
+  await page.locator('#paint_range_id').selectOption('CPS');
+  await page.locator('#add-range').click();
+  const extra = page.locator('#extra-ranges select');
+  await expect(extra, 'the new select gets the focus').toBeFocused();
+  await extra.selectOption('VGC');
+  await page.locator('#color').fill('#0370b1');
+  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await expect(page.locator('#result section h2')).toHaveText(['Citadel Painting System', 'Game Color']);
+  await expect(page.locator('#result')).toContainText('Could not fetch paints from the paint provider');
+  expect(requests.map(r => r.paint_range_id)).toEqual(['CPS', 'VGC']);
+  expect(new URL(page.url()).searchParams.get('range')).toBe('CPS,VGC');
+});
+
+test('the same range picked twice is searched once', async ({ page }) => {
+  const requests = await loadPage(page);
+  await page.locator('#paint_range_id').selectOption('CPS');
+  await page.locator('#add-range').click();
+  await page.locator('#extra-ranges select').selectOption('CPS');
+  await page.locator('#color').fill('#0370b1');
+  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await expect(page.locator('#result')).toContainText('Closest matches:');
+  expect(requests.length).toBe(1);
+});
+
+test('at most two extra ranges can be added, and removing one shows the button again', async ({ page }) => {
+  await loadPage(page);
+  const add = page.locator('#add-range');
+  await add.click();
+  await expect(add).toBeVisible();
+  const first = page.locator('#extra-ranges select').first();
+  await expect(first, 'the extra select looks like the main one').toHaveClass('range-select');
+  await expect(page.locator('#extra-ranges svg'), 'the extra select has the same arrow icon').toHaveCount(1);
+  await add.click();
+  await expect(add).toBeHidden();
+  await expect(page.locator('#extra-ranges select')).toHaveCount(2);
+  await page.locator('#extra-ranges button').first().click();
+  await expect(page.locator('#extra-ranges select')).toHaveCount(1);
+  await expect(add).toBeVisible();
+});
+
+test('each Remove button names the range of its row', async ({ page }) => {
+  await loadPage(page, { url: '/?range=CPS,VGC' });
+  const button = page.locator('#extra-ranges button');
+  await expect(button).toHaveAttribute('aria-label', 'Remove Game Color');
+  const select = page.locator('#extra-ranges select');
+  await select.selectOption('');
+  await expect(button).toHaveAttribute('aria-label', 'Remove this range');
+  await select.selectOption('VMC');
+  await expect(button).toHaveAttribute('aria-label', 'Remove Model Color');
+});
+
+test('a shared link with several ranges fills the extra selects and runs the search', async ({ page }) => {
+  const requests = await loadPage(page, { url: '/?range=CPS%2CVGC&color=%23ff0000' });
+  await expect(page.locator('#result section')).toHaveCount(2);
+  await expect(page.locator('#paint_range_id')).toHaveValue('CPS');
+  await expect(page.locator('#extra-ranges select')).toHaveValue('VGC');
+  expect(requests.length).toBe(2);
+});
+
+test('a shared link to a range that only the API list has runs once that list arrives', async ({ page }) => {
+  const requests = await loadPage(page, {
+    url: '/?range=NEW&color=%23ff0000',
+    paintRanges: async () => { await wait(200); return { json: RANGES }; },
+  });
+  await expect(page.locator('#result')).toContainText('Closest matches:');
+  await expect(page.locator('#paint_range_id')).toHaveValue('NEW');
+  expect(requests).toEqual([{ paint_range_id: 'NEW', color: '#ff0000', limit: 3 }]);
+});
