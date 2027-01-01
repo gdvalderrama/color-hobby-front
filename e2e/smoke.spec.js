@@ -70,7 +70,7 @@ async function keyboardOutlines(page) {
     return { name: el.getAttribute('aria-label') || el.textContent.trim(), style: style.outlineStyle, color: style.outlineColor };
   });
   await page.getByLabel('Color (hex code)').focus();
-  for (const expected of ['Use color picker', 'Open color picker', 'Get Color!', 'Copy hex code #007ac3', 'I own Guilliman Blue']) {
+  for (const expected of ['Use color picker', 'Open color picker', 'Find matches', 'Copy hex code #007ac3', 'I own Guilliman Blue']) {
     await page.keyboard.press('Tab');
     const outline = await read();
     expect(outline.name).toBe(expected);
@@ -85,7 +85,7 @@ test('a search shows the matches, without console errors or CSP violations', asy
   await page.goto('/');
   await page.getByLabel('Find a match in').selectOption('CPS');
   await page.getByLabel('Color (hex code)').fill('0370b1');
-  await page.getByRole('button', { name: 'Get Color!' }).click();
+  await page.getByRole('button', { name: 'Find matches' }).click();
 
   await expect(page.getByRole('heading', { name: 'Closest matches:' })).toBeVisible();
   await expect(page.getByText('Guilliman Blue')).toBeVisible();
@@ -182,7 +182,7 @@ test.describe('on a Pixel 10a in dark mode', () => {
     await stubApi(page);
     await page.goto('/');
     await page.addStyleTag({ content: '* { transition: none !important; }' });
-    await page.getByRole('button', { name: 'Get Color!' }).click();
+    await page.getByRole('button', { name: 'Find matches' }).click();
     // The color that the theme variable gives, in the form Chromium reports it.
     const red = await page.evaluate(() => {
       const probe = document.createElement('div');
@@ -201,7 +201,7 @@ test.describe('on a Pixel 10a in dark mode', () => {
     await stubApi(page);
     await page.goto('/');
     const controls = [
-      page.getByText('Start from a paint you own'),
+      page.getByText('Start from a paint name'),
       page.getByRole('button', { name: '+ Compare with another range' }),
       page.getByRole('button', { name: 'Use color picker' }),
       page.getByRole('button', { name: 'Open color picker' }),
@@ -222,4 +222,25 @@ test.describe('on a Pixel 10a in dark mode', () => {
     const outlines = await keyboardOutlines(page);
     expect(outlines['I own Guilliman Blue']).toMatchObject({ style: 'solid', color: blue });
   });
+});
+
+test('the range select and the hex field have the same height and line up', async ({ page }) => {
+  await stubApi(page);
+  await page.goto('/');
+  const select = await page.getByLabel('Find a match in').boundingBox();
+  const color = await page.getByLabel('Color (hex code)').boundingBox();
+  expect(Math.round(color.height)).toBe(Math.round(select.height));
+  expect(Math.round(color.y)).toBe(Math.round(select.y));
+});
+
+test('the color preview is a dashed circle until there is a color', async ({ page }) => {
+  await stubApi(page);
+  await page.goto('/');
+  const preview = page.getByRole('button', { name: 'Open color picker' });
+  await expect(preview).toHaveCSS('border-top-style', 'dashed');
+  await page.getByLabel('Color (hex code)').fill('#a134eb');
+  await expect(preview).toHaveCSS('border-top-style', 'solid');
+  await expect(preview).toHaveCSS('background-color', 'rgb(161, 52, 235)');
+  await page.getByLabel('Color (hex code)').fill('#a1');
+  await expect(preview).toHaveCSS('border-top-style', 'dashed');
 });

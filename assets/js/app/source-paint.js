@@ -1,4 +1,4 @@
-// "Start from a paint you own": list the paints of a range and use the
+// "Start from a paint name": list the paints of a range and use the
 // chosen paint's color.
 import { isHex, normalizeHex, paintLabel, findPaintByName } from './helpers.js';
 import { postJson } from './api.js';
