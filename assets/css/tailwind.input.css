@@ -32,6 +32,29 @@
 }
 
 /*
+  The paint range selects: the main one, the extra ones that app.js adds and
+  the one in "Start from a paint you own". The native arrow is hidden; each
+  select has an arrow icon next to it in the markup.
+*/
+@layer components {
+  .range-select {
+    @apply block appearance-none w-full py-3 px-4 pr-8 rounded-sm leading-tight
+      bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600
+      text-gray-700 dark:text-gray-200
+      transition duration-200 ease-in-out hover:border-gray-400 dark:hover:border-gray-500
+      focus:outline-hidden focus:bg-white dark:focus:bg-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500;
+  }
+}
+
+/*
+  A red border on a field that app.js marks as invalid. Outside any layer, so
+  it wins over the gray border utilities, also the dark: ones.
+*/
+[aria-invalid='true'] {
+  border-color: var(--color-red-500);
+}
+
+/*
   Dark colors for the vanilla-picker popup. The picker adds its own style tag
   at runtime, so these rules start with `html` to win on specificity. Its blue
   focus outline still applies, because that rule has more classes.
