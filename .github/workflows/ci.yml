@@ -22,3 +22,15 @@ jobs:
       - run: npm test
       - name: Check that the committed CSS is up to date
         run: npm run check:css
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
