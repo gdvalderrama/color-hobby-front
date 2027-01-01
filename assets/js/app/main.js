@@ -1,6 +1,6 @@
 // Starts the page: connects the form to the other modules, fills it from the
 // URL or the last search, and loads the range list from the API.
-import { isHex, normalizeHex, buildResults, buildRangeResults } from './helpers.js';
+import { isHex, normalizeHex, buildResults, buildRangeResults, readRangeResults } from './helpers.js';
 import { postJson, fetchPaintRanges } from './api.js';
 import { validateInput, showFormWarning, initValidation } from './validation.js';
 import { setColor, initColorField } from './color-field.js';
@@ -36,23 +36,27 @@ async function search(event) {
 
   const ranges = selectedRanges();
   const color = colorInput.value;
-  // The API takes one range per request, so a comparison sends one request per range.
-  const results = await Promise.all(
-    ranges.map(range => postJson({ paint_range_id: range, color, limit: MATCH_LIMIT })),
-  );
+  // One request for all ranges, also for a single range, so there is only one
+  // answer format. skip_duplicates drops a paint with the same name and color
+  // as a closer match, such as the Air version of a Layer paint.
+  const answer = await postJson({ paint_range_ids: ranges, color, limit: MATCH_LIMIT, skip_duplicates: true });
   setLoading(false);
 
-  const failed = results.find(r => !r.ok);
-  if (results.every(r => !r.ok)) {
-    showError('Something went wrong.', failed.message);
+  const sections = answer.ok ? readRangeResults(answer.data, ranges) : null;
+  if (!sections) {
+    showError('Something went wrong.', answer.ok ? 'The server sent an unexpected answer.' : answer.message);
+    return;
+  }
+  if (sections.every(section => !section.ok)) {
+    showError('Something went wrong.', sections[0].message);
     return;
   }
 
   if (ranges.length === 1) {
-    showResult(buildResults(results[0].data, color, { rangeId: ranges[0], isOwned }));
+    showResult(buildResults(sections[0].data, color, { rangeId: ranges[0], isOwned }));
   } else {
     showResult(buildRangeResults(
-      ranges.map((range, i) => ({ id: range, name: rangeName(range), ...results[i] })),
+      sections.map(section => ({ ...section, name: rangeName(section.id) })),
       color,
       isOwned,
     ));

@@ -18,7 +18,7 @@ const RANGES = {
 };
 
 // Stubs the color API: GET /paint_ranges answers with RANGES, and every POST
-// with MATCHES. Returns the request bodies that the page sent.
+// with MATCHES for each range. Returns the request bodies that the page sent.
 async function stubApi(page) {
   const requests = [];
   await page.route(API, async route => {
@@ -27,8 +27,9 @@ async function stubApi(page) {
       await route.fulfill({ json: RANGES });
       return;
     }
-    requests.push(request.postDataJSON());
-    await route.fulfill({ json: MATCHES });
+    const body = request.postDataJSON();
+    requests.push(body);
+    await route.fulfill({ json: { results: body.paint_range_ids.map(id => ({ paint_range_id: id, matches: MATCHES })) } });
   });
   return requests;
 }
@@ -52,7 +53,7 @@ test('a search shows the matches, without console errors or CSP violations', asy
 
   await expect(page.getByRole('heading', { name: 'Closest matches:' })).toBeVisible();
   await expect(page.getByText('Guilliman Blue')).toBeVisible();
-  expect(requests).toEqual([{ paint_range_id: 'CPS', color: '#0370b1', limit: 3 }]);
+  expect(requests).toEqual([{ paint_range_ids: ['CPS'], color: '#0370b1', limit: 3, skip_duplicates: true }]);
   expect(new URL(page.url()).searchParams.get('color')).toBe('#0370b1');
   expect(errors).toEqual([]);
 });
@@ -75,7 +76,7 @@ test.describe('on a Pixel 10a in dark mode', () => {
     const requests = await stubApi(page);
     await page.goto('/?range=CPS,VGC,MPA&color=%230370b1');
     await expect(page.getByText('Closest over all ranges:')).toBeVisible();
-    expect(requests.map(r => r.paint_range_id)).toEqual(['CPS', 'VGC', 'MPA']);
+    expect(requests.map(r => r.paint_range_ids)).toEqual([['CPS', 'VGC', 'MPA']]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBe(0);
   });
