@@ -50,7 +50,21 @@ test('submitting an empty form shows the field errors and sends no request', asy
   assert.equal(requests.length, 0);
   assert.equal($('paint_range_id-feedback').classList.contains('hidden'), false);
   assert.equal($('color-feedback').classList.contains('hidden'), false);
-  assert.match($('result').textContent, /Check the form/);
+  assert.match($('form-warning').textContent, /Check the form/);
+  assert.equal($('form-warning').classList.contains('hidden'), false);
+  assert.equal($('result').textContent.trim(), '');
+});
+
+test('the form warning goes away once both fields are valid', async () => {
+  const { window, $ } = loadPage({ respond: () => jsonResponse(200, MATCHES) });
+  $('color-form').requestSubmit();
+  await tick();
+  $('paint_range_id').value = 'CPS';
+  $('paint_range_id').dispatchEvent(new window.Event('change'));
+  assert.equal($('form-warning').classList.contains('hidden'), false);
+  $('color').value = '#0370b1';
+  $('color').dispatchEvent(new window.Event('input'));
+  assert.equal($('form-warning').classList.contains('hidden'), true);
 });
 
 test('a valid search sends the limit, shows the matches and saves the state', async () => {

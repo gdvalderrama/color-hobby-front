@@ -24,6 +24,7 @@ const sourcePaintList = document.getElementById('source_paint_list');
 const sourcePaintStatus = document.getElementById('source-paint-status');
 const extraRanges = document.getElementById('extra-ranges');
 const addRangeButton = document.getElementById('add-range');
+const formWarning = document.getElementById('form-warning');
 
 // Initialize Vanilla Picker. On narrow screens the popup opens below the
 // button, because to the right it goes past the screen edge.
@@ -85,7 +86,14 @@ function validateInput(inputElement) {
       }, 300);
     }
   }
+  if (rangeSelect.checkValidity() && colorInput.checkValidity()) showFormWarning('');
   return valid;
+}
+
+// The warning above the submit button. An empty text hides it.
+function showFormWarning(text) {
+  formWarning.textContent = text;
+  formWarning.classList.toggle('hidden', !text);
 }
 
 colorInput.addEventListener('blur', () => {
@@ -106,12 +114,8 @@ function showResult(html) {
   }
 }
 
-function showAlert(kind, title, message) {
-  const styles = {
-    warning: 'bg-yellow-100 dark:bg-yellow-950 border-yellow-400 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200',
-    error: 'bg-red-100 dark:bg-red-950 border-red-400 dark:border-red-800 text-red-700 dark:text-red-200',
-  };
-  showResult(`<div class="${styles[kind]} border px-4 py-3 rounded-sm transition-opacity duration-300" role="alert">
+function showError(title, message) {
+  showResult(`<div class="bg-red-100 dark:bg-red-950 border-red-400 dark:border-red-800 text-red-700 dark:text-red-200 border px-4 py-3 rounded-sm transition-opacity duration-300" role="alert">
       <strong class="font-bold">${escapeHtml(title)}</strong>
       <span class="block sm:inline">${escapeHtml(message)}</span>
     </div>`);
@@ -189,11 +193,12 @@ form.addEventListener('submit', async event => {
   const isColorValid = validateInput(colorInput);
 
   if (!isRangeValid || !isColorValid) {
-    showAlert('warning', 'Check the form.', 'Choose a paint range and enter a valid hex color.');
+    showFormWarning('Check the form: choose a paint range and enter a valid hex color.');
     (isRangeValid ? colorInput : rangeSelect).focus();
     return;
   }
 
+  showFormWarning('');
   showResult(`<div class="flex items-center justify-center p-4 transition-opacity duration-300">
     <div class="animate-spin motion-reduce:animate-none rounded-full h-8 w-8 border-b-2 border-gray-900 dark:border-gray-100" aria-hidden="true"></div>
     <div class="ml-3 text-gray-700 dark:text-gray-200">Finding the closest color...</div>
@@ -210,7 +215,7 @@ form.addEventListener('submit', async event => {
 
   const failed = results.find(r => !r.ok);
   if (results.every(r => !r.ok)) {
-    showAlert('error', 'Something went wrong.', failed.message);
+    showError('Something went wrong.', failed.message);
     return;
   }
 
