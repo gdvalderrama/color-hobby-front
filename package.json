@@ -5,7 +5,7 @@
   "description": "Front for the color hobby lambda",
   "scripts": {
     "build:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify",
-    "watch:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --watch",
+    "watch:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify --watch",
     "check:css": "npm run build:css && git diff --exit-code -- assets/css/tailwind.min.css",
     "check:js": "node --check assets/js/app.js && node --check assets/js/helpers.js && node --check scripts/update-ranges.mjs",
     "test": "node --test",
@@ -32,5 +32,8 @@
     "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.5",
     "vanilla-picker": "2.12.3"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false
   }
 }
