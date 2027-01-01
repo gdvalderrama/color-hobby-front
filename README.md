@@ -19,7 +19,7 @@ The backend lives in the separate `color-hobby` repository. The top three matche
 
 ## Development
 
-The CSS is built with [Tailwind CSS](https://tailwindcss.com/) v4 and only includes the classes the page uses. Tailwind scans only the files listed with `@source` in `assets/css/tailwind.input.css`; add a line there when you add a new HTML or JS file.
+The CSS is built with [Tailwind CSS](https://tailwindcss.com/) v4 and only includes the classes the page uses. Tailwind scans only the paths listed with `@source` in `assets/css/tailwind.input.css`: `index.html` and the `assets/js/app/` folder. Add a line there when you add an HTML file or a JS file outside that folder.
 
 After making changes to `index.html` or `assets/js/`, rebuild the stylesheet and commit the result:
 
@@ -34,6 +34,8 @@ The paint range options in `index.html` are the fallback for when `GET /paint_ra
 
 `npm run test:e2e` runs the page tests in Chromium with [Playwright](https://playwright.dev/), with the color API stubbed. Run `npx playwright install chromium` once before the first run.
 
+The page code is in ES modules in `assets/js/app/`, with no build step. `main.js` starts the page; `helpers.js` holds the functions without DOM access that the unit tests check; `api.js`, `ranges.js`, `color-field.js`, `source-paint.js`, `results.js`, `validation.js` and `state.js` each hold one part of the page.
+
 The color picker is [vanilla-picker](https://vanilla-picker.js.org/), copied to `assets/js/` because the page has no build step. After you update it in `package.json`, run `npm run vendor:picker` and commit the result. A test fails when the two copies differ.
 
 To test locally, serve the project with any static file server:
@@ -42,7 +44,7 @@ To test locally, serve the project with any static file server:
 npx serve .
 ```
 
-The page has a Content-Security-Policy in a meta tag in `index.html`. If the API URL in `assets/js/app.js` changes, update `connect-src` in that policy too (a test checks that they match).
+The page has a Content-Security-Policy in a meta tag in `index.html`. If the API URL in `assets/js/app/api.js` changes, update `connect-src` in that policy too (a test checks that they match).
 
 ## Deployment
 

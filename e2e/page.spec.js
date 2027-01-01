@@ -1,5 +1,5 @@
 // The main flows of the page, in Chromium with the color API stubbed.
-const { test, expect } = require('@playwright/test');
+import { test, expect } from '@playwright/test';
 
 const API = /execute-api\.eu-west-1\.amazonaws\.com/;
 const STORAGE_KEY = 'color-approximator:last';

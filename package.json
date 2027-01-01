@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "description": "Front for the color hobby lambda",
+  "type": "module",
   "scripts": {
     "build:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify",
     "watch:css": "tailwindcss -i assets/css/tailwind.input.css -o assets/css/tailwind.min.css --minify --watch",
     "check:css": "npm run build:css && git diff --exit-code -- assets/css/tailwind.min.css",
-    "check:js": "node --check assets/js/app.js && node --check assets/js/helpers.js && node --check scripts/update-ranges.mjs && node --check scripts/serve.mjs",
+    "check:js": "for f in assets/js/app/*.js scripts/*.mjs; do node --check \"$f\" || exit 1; done",
     "test": "node --test",
     "vendor:picker": "cp node_modules/vanilla-picker/dist/vanilla-picker.min.js assets/js/vanilla-picker.min.js",
     "update:ranges": "node scripts/update-ranges.mjs",
