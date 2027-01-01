@@ -146,7 +146,7 @@ test('buildRangeResults names the closest paint over all ranges, escaped', () =>
 
 test('buildColorCard leaves out the type line when the API sends no type', () => {
   assert.doesNotMatch(buildColorCard({ name: 'A', paint_color: '#000000', paint_type: null }), /Type:/);
-  assert.match(buildColorCard({ name: 'A', paint_color: '#000000', paint_type: 'Base' }), /Type: Base/);
+  assert.match(buildColorCard({ name: 'A', paint_color: '#000000', paint_type: 'Base' }), /Type: <\/span>Base/);
 });
 
 test('buildResults explains the difference score in visible text', () => {
@@ -236,4 +236,23 @@ test('buildRangeResults marks no overall best when no paint has a numeric differ
   ]);
   assert.doesNotMatch(html, /Best match/);
   assert.match(html, /Best in this range/);
+});
+
+test('differenceTone follows the steps of describeDifference', async () => {
+  const { differenceTone } = await import('../assets/js/app/helpers.js');
+  assert.deepEqual([0.5, 1.9, 2, 4.99, 5, 9.99, 10, 40].map(differenceTone),
+    ['green', 'green', 'yellow', 'yellow', 'orange', 'orange', 'red', 'red']);
+  assert.equal(differenceTone('n/a'), '');
+});
+
+test('a card shows the difference as a chip with its reading', () => {
+  const html = buildColorCard({ name: 'A', paint_color: '#000000', difference: 4.12 });
+  assert.match(html, /data-difference="yellow"/);
+  assert.match(html, /<span class="sr-only">Difference: <\/span>4\.12 · Close/);
+});
+
+test('a comparison sets the number of columns for the wide layout', () => {
+  const section = id => ({ id, name: id, ok: true, data: [{ name: 'P', paint_color: '#111111', difference: 1 }] });
+  assert.match(buildRangeResults([section('A'), section('B')]), /data-columns="2"[\s\S]*lg:grid-cols-2/);
+  assert.match(buildRangeResults([section('A'), section('B'), section('C')]), /data-columns="3"[\s\S]*lg:grid-cols-3/);
 });
