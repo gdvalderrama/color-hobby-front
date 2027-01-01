@@ -3,11 +3,10 @@
 // With --check it changes nothing and exits with 1 when index.html is out of date.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { API_BASE as apiBase } from '../assets/js/app/api.js';
 
 const root = new URL('..', import.meta.url);
 const htmlPath = fileURLToPath(new URL('index.html', root));
-const appJs = readFileSync(fileURLToPath(new URL('assets/js/app.js', root)), 'utf8');
-const apiBase = appJs.match(/const API_BASE = '([^']+)'/)[1];
 
 const START = '<!-- paint ranges: start -->';
 const END = '<!-- paint ranges: end -->';

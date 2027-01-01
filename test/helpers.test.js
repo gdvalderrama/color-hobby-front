@@ -1,9 +1,9 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const {
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
   isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
   buildColorCard, buildResults, buildRangeResults, findBestOverall, paintLabel, findPaintByName, parseState,
-} = require('../assets/js/helpers.js');
+} from '../assets/js/app/helpers.js';
 
 test('isHex accepts only #RRGGBB', () => {
   assert.equal(isHex('#0370b1'), true);

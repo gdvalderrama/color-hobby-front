@@ -1,6 +1,6 @@
 // Smoke tests in a real browser, for what jsdom cannot check: the CSS, the
 // Content-Security-Policy, the color picker and the layout on a phone.
-const { test, expect } = require('@playwright/test');
+import { test, expect } from '@playwright/test';
 
 const API = /execute-api\.eu-west-1\.amazonaws\.com/;
 

@@ -1,10 +1,10 @@
 // Browser tests in e2e/. They run the page in Chromium with the color API
 // stubbed, so they never reach the real API. `npm run test:e2e` runs them.
-const { defineConfig, devices } = require('@playwright/test');
+import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 8173;
 
-module.exports = defineConfig({
+export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'github' : 'list',
