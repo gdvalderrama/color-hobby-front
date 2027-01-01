@@ -43,6 +43,42 @@ function watchErrors(page) {
   return errors;
 }
 
+// The color that a theme variable such as --color-blue-600 gives, in the form
+// Chromium reports it.
+function themeColor(page, name) {
+  return page.evaluate(variable => {
+    const probe = document.createElement('div');
+    probe.style.color = `var(${variable})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, name);
+}
+
+// Moves the focus with the Tab key from the color field to the picker button
+// and then through the result card, and returns the outline of each.
+async function keyboardOutlines(page) {
+  await page.goto('/?range=CPS&color=%230370b1');
+  await expect(page.getByText('Guilliman Blue')).toBeVisible();
+  // Some buttons animate their outline color; read the end value.
+  await page.addStyleTag({ content: '* { transition: none !important; }' });
+  const outlines = {};
+  const read = () => page.evaluate(() => {
+    const el = document.activeElement;
+    const style = getComputedStyle(el);
+    return { name: el.getAttribute('aria-label') || el.textContent.trim(), style: style.outlineStyle, color: style.outlineColor };
+  });
+  await page.getByLabel('Color (hex code)').focus();
+  for (const expected of ['Use color picker', 'Open color picker', 'Get Color!', 'Copy hex code #007ac3', 'I own Guilliman Blue']) {
+    await page.keyboard.press('Tab');
+    const outline = await read();
+    expect(outline.name).toBe(expected);
+    outlines[expected] = outline;
+  }
+  return outlines;
+}
+
 test('a search shows the matches, without console errors or CSP violations', async ({ page }) => {
   const errors = watchErrors(page);
   const requests = await stubApi(page);
@@ -67,6 +103,16 @@ test('the color picker sets the hex code', async ({ page }) => {
   await popup.locator('.picker_sl').click({ position: { x: 20, y: 20 } });
   await popup.getByRole('button', { name: 'Ok' }).click();
   await expect(page.getByLabel('Color (hex code)')).toHaveValue(/^#[0-9a-f]{6}$/);
+});
+
+test('buttons show a blue focus ring when reached with the keyboard', async ({ page }) => {
+  await stubApi(page);
+  await page.goto('/');
+  const blue = await themeColor(page, '--color-blue-600');
+  const outlines = await keyboardOutlines(page);
+  for (const name of ['Use color picker', 'Open color picker', 'Copy hex code #007ac3', 'I own Guilliman Blue']) {
+    expect(outlines[name], name).toMatchObject({ style: 'solid', color: blue });
+  }
 });
 
 test.describe('on a Pixel 10a in dark mode', () => {
@@ -109,5 +155,13 @@ test.describe('on a Pixel 10a in dark mode', () => {
       await expect(field).toHaveAttribute('aria-invalid', 'true');
       await expect(field).toHaveCSS('border-top-color', red);
     }
+  });
+
+  test('the focus ring is a lighter blue in dark mode', async ({ page }) => {
+    await stubApi(page);
+    await page.goto('/');
+    const blue = await themeColor(page, '--color-blue-400');
+    const outlines = await keyboardOutlines(page);
+    expect(outlines['I own Guilliman Blue']).toMatchObject({ style: 'solid', color: blue });
   });
 });
