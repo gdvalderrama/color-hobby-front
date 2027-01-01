@@ -316,6 +316,22 @@ test('at most two extra ranges can be added, and removing one shows the button a
   assert.equal($('add-range').hidden, false);
 });
 
+test('each Remove button names the range of its row', async () => {
+  const { window, $ } = loadPage({
+    respond: () => jsonResponse(200, MATCHES),
+    url: 'https://example.test/?range=CPS,VGC',
+  });
+  const button = () => $('extra-ranges').querySelector('button');
+  assert.equal(button().getAttribute('aria-label'), 'Remove Game Color');
+  const select = $('extra-ranges').querySelector('select');
+  select.value = '';
+  select.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(button().getAttribute('aria-label'), 'Remove this range');
+  select.value = 'VMC';
+  select.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(button().getAttribute('aria-label'), 'Remove Model Color');
+});
+
 test('a shared link with several ranges fills the extra selects and runs the search', async () => {
   const { $, requests } = loadPage({
     url: 'https://example.test/?range=CPS%2CVGC&color=%23ff0000',
