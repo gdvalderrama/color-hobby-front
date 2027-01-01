@@ -278,6 +278,19 @@ export function buildRangeResults(sections, inputHex = '', isOwned = () => false
   </div>`;
 }
 
+// How many colors the recent colors row keeps: six and the Clear button fit
+// on one line of a 412px phone screen.
+export const RECENT_LIMIT = 6;
+
+// The list of recent colors with hex first: valid, lower case, no repeats,
+// at most limit colors. Invalid entries of the old list are dropped.
+export function addRecentColor(list, hex, limit = RECENT_LIMIT) {
+  const clean = (Array.isArray(list) ? list : []).map(normalizeHex).filter(isHex);
+  const value = normalizeHex(hex);
+  const next = isHex(value) ? [value, ...clean.filter(c => c !== value)] : clean;
+  return [...new Set(next)].slice(0, limit);
+}
+
 // Keeps the paints of each section that isOwned(key) accepts, at most limit
 // of them. A section with none gets emptyText for its notice.
 export function keepOwned(sections, isOwned, limit = MATCH_LIMIT) {
