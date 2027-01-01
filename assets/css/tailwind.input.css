@@ -31,6 +31,25 @@
 }
 
 /*
+  One focus ring for every button and the summary, so keyboard users see
+  where they are. Without it each browser draws its own outline, which is
+  hard to see next to the color swatches. A focus:outline-hidden utility
+  (the submit button, which has its own ring) still wins, because utilities
+  come after the base layer.
+*/
+@layer base {
+  :where(button, summary, a):focus-visible {
+    outline: 2px solid var(--color-blue-600);
+    outline-offset: 2px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :where(button, summary, a):focus-visible {
+      outline-color: var(--color-blue-400);
+    }
+  }
+}
+
+/*
   The paint range selects: the main one, the extra ones that app.js adds and
   the one in "Start from a paint you own". The native arrow is hidden; each
   select has an arrow icon next to it in the markup.

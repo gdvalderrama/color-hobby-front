@@ -66,7 +66,11 @@ function buildOwnButton(key, name, owned) {
 // on the left half so the two colors can be compared side by side.
 // ownership is { rangeId, isOwned(key) }; without a rangeId the card has no
 // star button.
-export function buildColorCard(color, rank = -1, inputHex = '', ownership = {}) {
+// best is 'overall' for the closest paint of the search (a blue border and a
+// "Best match" badge), 'range' for the closest paint of one range in a
+// comparison (a "Best in this range" badge), or '' for none. By default the
+// first of several matches is the closest overall.
+export function buildColorCard(color, rank = -1, inputHex = '', ownership = {}, best = rank === 0 ? 'overall' : '') {
   const { rangeId = '', isOwned = () => false } = ownership;
   const key = rangeId ? ownedKey(rangeId, color) : '';
   const owned = key ? isOwned(key) : false;
@@ -79,8 +83,9 @@ export function buildColorCard(color, rank = -1, inputHex = '', ownership = {}) 
     ? `<button type="button" data-copy="${hex}" aria-label="Copy hex code ${hex}"
           class="text-xs px-2 py-1 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 border border-gray-300 dark:border-gray-600 rounded-sm transition duration-150">Copy</button>`
     : '';
-  const bestBadge = rank === 0
-    ? '<span class="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Best match</span>'
+  const bestText = { overall: 'Best match', range: 'Best in this range' }[best];
+  const bestBadge = bestText
+    ? `<span class="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">${bestText}</span>`
     : '';
   const ownedBadge = key
     ? `<span data-owned-badge class="${owned ? '' : 'hidden '}text-xs font-semibold uppercase tracking-wide text-green-700 dark:text-green-300">Owned</span>`
@@ -90,7 +95,7 @@ export function buildColorCard(color, rank = -1, inputHex = '', ownership = {}) 
   const type = String(color.paint_type ?? '').trim();
   const typeLine = type ? `<p class="text-sm text-gray-600 dark:text-gray-300">Type: ${escapeHtml(type)}</p>` : '';
   return `
-  <div data-card class="flex items-center gap-4 bg-white dark:bg-gray-900 border ${rank === 0 ? 'border-blue-300 dark:border-blue-500' : 'border-gray-200 dark:border-gray-600'} rounded-lg p-4 shadow-xs">
+  <div data-card class="flex items-center gap-4 bg-white dark:bg-gray-900 border ${best === 'overall' ? 'border-blue-300 dark:border-blue-500' : 'border-gray-200 dark:border-gray-600'} rounded-lg p-4 shadow-xs">
     <div class="shrink-0 flex w-16 h-16 overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 shadow-inner" aria-hidden="true">
       ${yours ? `<div class="w-1/2" style="background-color:${yours}"></div>` : ''}
       <div class="flex-1" style="background-color:${hex || 'transparent'}"></div>
@@ -127,8 +132,16 @@ function toColorList(data) {
   return (Array.isArray(data) ? data : [data]).filter(c => c && typeof c === 'object');
 }
 
-function buildCards(colors, inputHex, ownership) {
-  return `<div class="space-y-3">${colors.map((c, i) => buildColorCard(c, colors.length > 1 ? i : -1, inputHex, ownership)).join('')}</div>`;
+// bestPaint is the closest paint over all ranges of a comparison. Without it
+// (a search in one range) the first of several cards is the best match.
+function buildCards(colors, inputHex, ownership, bestPaint) {
+  const cards = colors.map((c, i) => {
+    const rank = colors.length > 1 ? i : -1;
+    if (bestPaint === undefined) return buildColorCard(c, rank, inputHex, ownership);
+    const best = c === bestPaint ? 'overall' : (i === 0 ? 'range' : '');
+    return buildColorCard(c, rank, inputHex, ownership, best);
+  });
+  return `<div class="space-y-3">${cards.join('')}</div>`;
 }
 
 function buildNotice(text) {
@@ -178,18 +191,19 @@ function buildBestOverall(best) {
 // { id, name, ok, data } or { id, name, ok: false, message } for a failed
 // request. isOwned(key) says if a paint is in the list of owned paints.
 export function buildRangeResults(sections, inputHex = '', isOwned = () => false) {
+  const best = findBestOverall(sections);
   const parts = sections.map(section => {
     const heading = `<h2 class="text-gray-700 dark:text-gray-200 font-semibold mb-3">${escapeHtml(section.name)}</h2>`;
     if (!section.ok) {
       return `<section>${heading}<div class="bg-red-100 dark:bg-red-950 border border-red-400 dark:border-red-800 text-red-700 dark:text-red-200 px-4 py-3 rounded-sm" role="alert">${escapeHtml(section.message || 'Something went wrong.')}</div></section>`;
     }
     const colors = toColorList(section.data);
-    const body = colors.length ? buildCards(colors, inputHex, { rangeId: section.id, isOwned }) : buildNotice('No matching paint found in this range.');
+    const body = colors.length ? buildCards(colors, inputHex, { rangeId: section.id, isOwned }, best?.paint ?? null) : buildNotice('No matching paint found in this range.');
     return `<section>${heading}${body}</section>`;
   });
   return `<div class="transition-opacity duration-300">
     ${buildInputColor(inputHex)}
-    ${buildBestOverall(findBestOverall(sections))}
+    ${buildBestOverall(best)}
     <div class="space-y-6">${parts.join('')}</div>
     ${buildFootnote(inputHex, sections.some(section => section.id))}
   </div>`;
