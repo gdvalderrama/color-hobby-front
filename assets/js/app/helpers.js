@@ -4,6 +4,31 @@
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const RANGE_ID_RE = /^[A-Z0-9]{2,5}$/;
+// A whole brand in a range select, the URL and the saved search: "@" and the
+// brand name, for example "@AK Interactive".
+const BRAND_PREFIX = '@';
+const BRAND_RE = /^@[\p{L}\p{N} .&'-]{1,40}$/u;
+// How many ranges one request to the API can name.
+export const API_RANGE_LIMIT = 10;
+
+export function isBrandToken(value) {
+  return BRAND_RE.test(String(value ?? ''));
+}
+
+export function brandToken(brand) {
+  return `${BRAND_PREFIX}${brand}`;
+}
+
+export function brandOf(token) {
+  return isBrandToken(token) ? token.slice(BRAND_PREFIX.length) : '';
+}
+
+// Splits a list into parts of at most size items.
+export function chunk(list, size) {
+  const parts = [];
+  for (let i = 0; i < list.length; i += size) parts.push(list.slice(i, i + size));
+  return parts;
+}
 // How many paint ranges one search can compare.
 export const MAX_RANGES = 3;
 // How many matches a range shows, and how many the API can send (its limit).
@@ -106,7 +131,9 @@ function buildOwnButton(key, name, owned) {
 // comparison (a "Best in this range" badge), or '' for none. By default the
 // first of several matches is the closest overall.
 export function buildColorCard(color, rank = -1, inputHex = '', ownership = {}, best = rank === 0 ? 'overall' : '') {
-  const { rangeId = '', isOwned = () => false } = ownership;
+  // A paint of a brand section carries its own range (see mergeBrandSection).
+  const rangeId = color.range_id || ownership.rangeId || '';
+  const { isOwned = () => false } = ownership;
   const key = rangeId ? ownedKey(rangeId, color) : '';
   const owned = key ? isOwned(key) : false;
   const yours = isHex(inputHex) ? inputHex.toLowerCase() : '';
@@ -142,6 +169,7 @@ export function buildColorCard(color, rank = -1, inputHex = '', ownership = {}, 
         <span class="font-semibold text-gray-800 dark:text-gray-100 wrap-break-word">${escapeHtml(color.name)}</span>
         ${typeTag}
       </p>
+      ${color.range_name ? `<p class="text-xs text-gray-600 dark:text-gray-300">${escapeHtml(color.range_name)}</p>` : ''}
       <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
         <span class="sr-only">Hex: </span><span class="font-mono font-medium">${hexText}</span>
         ${copyButton}
@@ -209,7 +237,7 @@ export function findBestOverall(sections) {
     if (!section.ok) continue;
     for (const paint of toColorList(section.data)) {
       if (typeof paint.difference !== 'number') continue;
-      if (!best || paint.difference < best.paint.difference) best = { paint, range: section.name };
+      if (!best || paint.difference < best.paint.difference) best = { paint, range: paint.range_name || section.name };
     }
   }
   return best;
@@ -255,9 +283,33 @@ export function buildRangeResults(sections, inputHex = '', isOwned = () => false
 export function keepOwned(sections, isOwned, limit = MATCH_LIMIT) {
   return sections.map(section => {
     if (!section.ok) return section;
-    const data = toColorList(section.data).filter(paint => isOwned(ownedKey(section.id, paint))).slice(0, limit);
+    const data = toColorList(section.data).filter(paint => isOwned(ownedKey(paint.range_id || section.id, paint))).slice(0, limit);
     return data.length ? { ...section, data } : { ...section, data, emptyText: `None of the ${API_MATCH_LIMIT} closest paints in this range is marked as owned.` };
   });
+}
+
+// One section for a whole brand, from the sections of its ranges. Each paint
+// gets range_id and range_name, the closest come first, a paint with the same
+// name and color as a closer one is dropped (as skip_duplicates does within
+// one request), and limit paints stay. parts are { id, name, ok, data } or
+// { id, ok: false, message }.
+export function mergeBrandSection(token, name, parts, limit = Infinity) {
+  const answered = parts.filter(part => part.ok);
+  if (answered.length === 0) {
+    return { id: token, name, ok: false, message: parts[0]?.message || 'Something went wrong.' };
+  }
+  const paints = answered.flatMap(part => toColorList(part.data).map(paint => ({ ...paint, range_id: part.id, range_name: part.name })));
+  const value = paint => (typeof paint.difference === 'number' ? paint.difference : Infinity);
+  paints.sort((a, b) => value(a) - value(b));
+  const seen = new Set();
+  const data = [];
+  for (const paint of paints) {
+    const key = `${String(paint.name ?? '').trim().toLowerCase()}|${normalizeHex(paint.paint_color)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    data.push(paint);
+  }
+  return { id: token, name, ok: true, data: data.slice(0, limit) };
 }
 
 // Reads the answer to a search with paint_range_ids:
@@ -321,8 +373,11 @@ export function parseState(source) {
   const get = key => (typeof source?.get === 'function' ? source.get(key) : source?.[key]);
   const ranges = [];
   for (const part of String(get('range') ?? '').split(',')) {
-    const id = part.trim().toUpperCase();
-    if (RANGE_ID_RE.test(id) && !ranges.includes(id) && ranges.length < MAX_RANGES) ranges.push(id);
+    const trimmed = part.trim();
+    // A brand keeps its case; a range id is upper case.
+    const id = isBrandToken(trimmed) ? trimmed : trimmed.toUpperCase();
+    const valid = RANGE_ID_RE.test(id) || isBrandToken(id);
+    if (valid && !ranges.includes(id) && ranges.length < MAX_RANGES) ranges.push(id);
   }
   const color = normalizeHex(get('color'));
   return { ranges, color: isHex(color) ? color : '' };

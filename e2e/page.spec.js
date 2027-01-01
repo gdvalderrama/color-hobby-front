@@ -233,7 +233,9 @@ test('a range that the API list does not have is not swapped for another range',
 test('a failed range request keeps the built-in options', async ({ page }) => {
   await loadPage(page);
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('#paint_range_id option')).toHaveCount(63);
+  // 62 ranges and the placeholder, plus one "All <brand> ranges" option for
+  // each of the 7 brands with two or more ranges. The paint lookup has none.
+  await expect(page.locator('#paint_range_id option')).toHaveCount(70);
   await expect(page.locator('#source_range_id option')).toHaveCount(63);
 });
 
@@ -525,4 +527,44 @@ test('the paint list shows a swatch for each paint and works with the keyboard',
   await expect(page.locator('#color')).toHaveValue('#231f20');
   await input.press('Escape');
   await expect(page.getByRole('listbox', { name: 'Paints' })).toBeHidden();
+});
+
+test('a whole brand is searched in all its ranges, in batches of ten', async ({ page }) => {
+  // Vallejo has 17 ranges in the built-in list, so the search needs two requests.
+  const requests = await loadPage(page, {
+    respond: body => searchAnswer(body, id => ({
+      matches: [{ name: `Paint of ${id}`, paint_type: 'Base', paint_color: '#123456', difference: id === 'VMA' ? 1.5 : 6 }],
+    })),
+  });
+  const option = page.locator('#paint_range_id option[value="@Vallejo"]');
+  await expect(option).toHaveText('All Vallejo ranges (17)');
+  await search(page, '@Vallejo', '#0370b1');
+  await expect(page.locator('#result section')).toHaveCount(1);
+  expect(requests.map(r => r.paint_range_ids.length)).toEqual([10, 7]);
+  expect(new Set(requests.flatMap(r => r.paint_range_ids)).size).toBe(17);
+  const section = page.locator('#result section');
+  await expect(section.locator('h2')).toHaveText('All Vallejo ranges');
+  // The closest three over all ranges, each card naming its range.
+  await expect(section.locator('[data-card]')).toHaveCount(3);
+  await expect(section.locator('[data-card]').first()).toContainText('Paint of VMA');
+  await expect(section.locator('[data-card]').first()).toContainText('Model Air');
+  await expect(page.locator('#result')).toContainText('Closest over all ranges: Paint of VMA from Model Air');
+  // The link keeps the brand.
+  expect(new URL(page.url()).searchParams.get('range')).toBe('@Vallejo');
+});
+
+test('a shared link to a brand fills the select and runs the search', async ({ page }) => {
+  const requests = await loadPage(page, { url: '/?range=@AK%20Interactive,CPS&color=%230370b1' });
+  await expect(page.locator('#paint_range_id')).toHaveValue('@AK Interactive');
+  await expect(page.locator('#result section')).toHaveCount(2);
+  expect(requests).toHaveLength(1);
+  expect(requests[0].paint_range_ids).toEqual(['AKI', 'AKT', 'AKA', 'AKR', 'ABT', 'AKW', 'CPS']);
+});
+
+test('the star on a brand card marks the paint in its own range', async ({ page }) => {
+  await loadPage(page, { respond: body => searchAnswer(body, id => ({ matches: id === 'WTP' ? [MATCHES[0]] : [] })) });
+  await search(page, '@Citadel', '#0370b1');
+  await page.getByRole('button', { name: 'I own Guilliman Blue' }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('color-approximator:owned'))))
+    .toEqual(['WTP|Guilliman Blue|Glaze']);
 });

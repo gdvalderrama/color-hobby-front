@@ -284,3 +284,30 @@ test('filterPaints puts names that start with the text first', async () => {
   assert.deepEqual(filterPaints(paints, '', 2).map(p => p.name), ['Mephiston Red', 'Evil Sunz Scarlet']);
   assert.deepEqual(filterPaints(null, 'x'), []);
 });
+
+test('mergeBrandSection keeps the closest paints of all ranges, without repeats', async () => {
+  const { mergeBrandSection } = await import('../assets/js/app/helpers.js');
+  const paint = (name, difference, color = '#111111') => ({ name, paint_type: 'Base', paint_color: color, difference });
+  const merged = mergeBrandSection('@B', 'All B ranges', [
+    { id: 'R1', name: 'Range 1', ok: true, data: [paint('A', 5), paint('Same', 3)] },
+    { id: 'R2', name: 'Range 2', ok: true, data: [paint('same', 4), paint('C', 1)] },
+    { id: 'R3', ok: false, message: 'Broken' },
+  ], 3);
+  assert.equal(merged.ok, true);
+  assert.deepEqual(merged.data.map(p => [p.name, p.range_id, p.range_name]),
+    [['C', 'R2', 'Range 2'], ['Same', 'R1', 'Range 1'], ['A', 'R1', 'Range 1']]);
+  const failed = mergeBrandSection('@B', 'All B ranges', [{ id: 'R1', ok: false, message: 'Broken' }]);
+  assert.deepEqual(failed, { id: '@B', name: 'All B ranges', ok: false, message: 'Broken' });
+});
+
+test('parseState accepts a brand and keeps its case', async () => {
+  const { parseState } = await import('../assets/js/app/helpers.js');
+  const state = parseState(new URLSearchParams('range=@AK Interactive,cps,@<script>&color=%230370b1'));
+  assert.deepEqual(state.ranges, ['@AK Interactive', 'CPS']);
+});
+
+test('chunk splits a list into parts of the given size', async () => {
+  const { chunk } = await import('../assets/js/app/helpers.js');
+  assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  assert.deepEqual(chunk([], 10), []);
+});

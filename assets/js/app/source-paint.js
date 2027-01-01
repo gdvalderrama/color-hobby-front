@@ -99,7 +99,8 @@ function choose(index) {
 
 // Copies the range list of the main select. Call it again when that list changes.
 export function updateSourceRanges() {
-  copyRanges(sourceRangeSelect);
+  // The paint list is per range, so no whole-brand options here.
+  copyRanges(sourceRangeSelect, { brands: false });
 }
 
 export function initSourcePaint() {

@@ -1,6 +1,6 @@
 // The paint range selects: the main one, up to two extra ones for a
 // comparison, and the copies of the range list in the other selects.
-import { MAX_RANGES } from './helpers.js';
+import { MAX_RANGES, brandToken, brandOf, isBrandToken } from './helpers.js';
 
 const rangeSelect = document.getElementById('paint_range_id');
 const extraRanges = document.getElementById('extra-ranges');
@@ -11,8 +11,30 @@ export function hasRange(select, id) {
 }
 
 export function rangeName(id) {
+  if (isBrandToken(id)) return `All ${brandOf(id)} ranges`;
   const option = [...rangeSelect.options].find(o => o.value === id);
   return option ? option.textContent : id;
+}
+
+// The range ids of a brand token, or [id] for a range.
+export function rangesOf(id) {
+  if (!isBrandToken(id)) return [id];
+  const group = [...rangeSelect.querySelectorAll('optgroup')].find(g => g.label === brandOf(id));
+  return group ? [...group.querySelectorAll('option')].map(o => o.value).filter(v => v && !isBrandToken(v)) : [];
+}
+
+// Puts "All <brand> ranges (n)" first in each brand group that has two or
+// more ranges. "Other" is not a brand.
+function addBrandOptions(select) {
+  for (const group of select.querySelectorAll('optgroup')) {
+    group.querySelector(`option[value^="${brandToken('')}"]`)?.remove();
+    const count = group.querySelectorAll('option').length;
+    if (group.label === 'Other' || count < 2) continue;
+    const option = document.createElement('option');
+    option.value = brandToken(group.label);
+    option.textContent = `All ${group.label} ranges (${count})`;
+    group.prepend(option);
+  }
 }
 
 function extraSelects() {
@@ -25,11 +47,13 @@ export function selectedRanges() {
   return [...new Set(ids)];
 }
 
-// Gives another select the same ranges as the main select.
-export function copyRanges(target) {
+// Gives another select the same ranges as the main select. With brands
+// false it leaves out the whole-brand options.
+export function copyRanges(target, { brands = true } = {}) {
   const selected = target.value;
   const placeholder = target.querySelector('option[value=""]');
   const groups = [...rangeSelect.querySelectorAll('optgroup')].map(g => g.cloneNode(true));
+  if (!brands) groups.forEach(g => g.querySelector(`option[value^="${brandToken('')}"]`)?.remove());
   target.replaceChildren(...(placeholder ? [placeholder] : []), ...groups);
   if (hasRange(target, selected)) target.value = selected;
 }
@@ -109,6 +133,7 @@ export function showRangeList(ranges) {
     groups.get(brand).appendChild(option);
   }
   rangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups.values());
+  addBrandOptions(rangeSelect);
   // Without this the select falls back to the first range of the new list,
   // because the placeholder is disabled.
   if (hasRange(rangeSelect, selected)) rangeSelect.value = selected;
@@ -119,6 +144,7 @@ export function showRangeList(ranges) {
 }
 
 export function initRanges() {
+  addBrandOptions(rangeSelect);
   extraRanges.addEventListener('change', updateRemoveLabels);
   addRangeButton.addEventListener('click', () => addExtraRange().focus());
 }
