@@ -1,6 +1,6 @@
 // Starts the page: connects the form to the other modules, fills it from the
 // URL or the last search, and loads the range list from the API.
-import { isHex, normalizeHex, buildResults, buildRangeResults, readRangeResults } from './helpers.js';
+import { isHex, normalizeHex, buildResults, buildRangeResults, readRangeResults, keepOwned, MATCH_LIMIT, API_MATCH_LIMIT } from './helpers.js';
 import { postJson, fetchPaintRanges } from './api.js';
 import { validateInput, showFormWarning, initValidation } from './validation.js';
 import { setColor, initColorField } from './color-field.js';
@@ -8,9 +8,7 @@ import { hasRange, rangeName, selectedRanges, setRanges, showRangeList, initRang
 import { showResult, showError, setLoading, setStale, scrollToResult, initCopyButtons } from './results.js';
 import { updateSourceRanges, initSourcePaint } from './source-paint.js';
 import { saveState, loadState } from './state.js';
-import { isOwned, initOwnedButtons } from './owned.js';
-
-const MATCH_LIMIT = 3;
+import { isOwned, onlyOwned, initOwnedButtons, initOwnedFilter } from './owned.js';
 
 const form = document.getElementById('color-form');
 const colorInput = document.getElementById('color');
@@ -51,10 +49,15 @@ async function search(event) {
   // One request for all ranges, also for a single range, so there is only one
   // answer format. skip_duplicates drops a paint with the same name and color
   // as a closer match, such as the Air version of a Layer paint.
-  const answer = await postJson({ paint_range_ids: ranges, color, limit: MATCH_LIMIT, skip_duplicates: true });
+  // With "Only show paints I own" the search asks for as many matches as the
+  // API sends and keeps the owned ones.
+  const ownedOnly = onlyOwned();
+  const limit = ownedOnly ? API_MATCH_LIMIT : MATCH_LIMIT;
+  const answer = await postJson({ paint_range_ids: ranges, color, limit, skip_duplicates: true });
   setLoading(false);
 
-  const sections = answer.ok ? readRangeResults(answer.data, ranges) : null;
+  const read = answer.ok ? readRangeResults(answer.data, ranges) : null;
+  const sections = read && ownedOnly ? keepOwned(read, isOwned) : read;
   if (!sections) {
     showError('Something went wrong.', answer.ok ? 'The server sent an unexpected answer.' : answer.message);
     return;
@@ -65,7 +68,7 @@ async function search(event) {
   }
 
   if (ranges.length === 1) {
-    showResult(buildResults(sections[0].data, color, { rangeId: ranges[0], isOwned }));
+    showResult(buildResults(sections[0].data, color, { rangeId: ranges[0], isOwned, emptyText: sections[0].emptyText }));
   } else {
     showResult(buildRangeResults(
       sections.map(section => ({ ...section, name: rangeName(section.id) })),
@@ -114,6 +117,8 @@ initColorField();
 initRanges();
 initCopyButtons();
 initOwnedButtons();
+// Turning the filter on or off runs the search again when there are results.
+initOwnedFilter(() => { if (shownSearch !== null) form.requestSubmit(); });
 initSourcePaint();
 form.addEventListener('submit', search);
 form.addEventListener('input', updateStale);

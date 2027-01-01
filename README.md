@@ -13,6 +13,7 @@ Find the closest matching paint color across popular ranges like Citadel, Vallej
 - Compare up to three paint ranges in one search
 - Remembers the last search, and puts it in the URL so you can share a link to it
 - Mark the paints you own with the star on a result card; later results show them as Owned. The list stays in the browser (`localStorage`)
+- Once you own a paint, "Only show paints I own" limits the results to your paints. The search then asks the API for the 10 closest paints of each range (its largest limit) and shows up to 3 owned ones
 - Follows the system light or dark setting
 - Shows the API's error message, for example for an unknown range
 

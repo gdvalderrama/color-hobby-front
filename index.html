@@ -199,6 +199,14 @@
 
           </div>
 
+          <!-- Shown by app/owned.js once the user marks a paint as owned with the star. -->
+          <div id="owned-only-row" class="hidden">
+            <label class="inline-flex items-center gap-3 min-h-11 text-sm text-gray-700 dark:text-gray-200">
+              <input type="checkbox" id="owned-only" class="h-5 w-5 accent-blue-600">
+              Only show paints I own
+            </label>
+          </div>
+
           <div class="text-center pt-6">
             <!-- Next to the button, so it stays in view on a phone. app/validation.js fills it in. -->
             <p id="form-warning" role="alert" class="hidden mb-4 bg-yellow-100 dark:bg-yellow-950 border border-yellow-400 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200 px-4 py-3 rounded-sm text-left"></p>

@@ -2,8 +2,11 @@
 // The list stays in this browser (localStorage); each entry is a key from
 // ownedKey(): the range id, the paint name and the paint type.
 const STORAGE_KEY = 'color-approximator:owned';
+const FILTER_KEY = 'color-approximator:owned-only';
 
 const resultDiv = document.getElementById('result');
+const filterRow = document.getElementById('owned-only-row');
+const filterBox = document.getElementById('owned-only');
 
 let owned = loadOwned();
 
@@ -28,6 +31,34 @@ export function isOwned(key) {
   return owned.has(key);
 }
 
+// True when the search shows only the paints the user owns.
+export function onlyOwned() {
+  return owned.size > 0 && filterBox.checked;
+}
+
+// The checkbox shows only when the user owns at least one paint.
+function showFilter() {
+  filterRow.classList.toggle('hidden', owned.size === 0);
+}
+
+// onToggle runs after the user turns the filter on or off.
+export function initOwnedFilter(onToggle) {
+  try {
+    filterBox.checked = localStorage.getItem(FILTER_KEY) === 'true';
+  } catch {
+    // Storage can be blocked; the filter then starts off.
+  }
+  showFilter();
+  filterBox.addEventListener('change', () => {
+    try {
+      localStorage.setItem(FILTER_KEY, String(filterBox.checked));
+    } catch {
+      // The choice then lasts until the page closes.
+    }
+    onToggle();
+  });
+}
+
 // Shows the new state on the card without drawing the results again, so the
 // focus stays on the button.
 function showOwned(button, value) {
@@ -46,5 +77,6 @@ export function initOwnedButtons() {
     else owned.delete(key);
     saveOwned();
     showOwned(button, value);
+    showFilter();
   });
 }
