@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
-  buildColorCard, buildResults, buildRangeResults, paintLabel, findPaintByName, parseState,
+  buildColorCard, buildResults, buildRangeResults, findBestOverall, paintLabel, findPaintByName, parseState,
 } = require('../assets/js/helpers.js');
 
 test('isHex accepts only #RRGGBB', () => {
@@ -121,6 +121,27 @@ test('buildRangeResults shows one section per range, with errors in their own se
   assert.match(html, /role="alert">Could not fetch paints/);
   assert.match(html, /No matching paint found/);
   assert.equal(html.match(/Your color:/g).length, 1);
+});
+
+test('findBestOverall picks the lowest difference over the ranges that answered', () => {
+  const sections = [
+    { name: 'Citadel', ok: true, data: [{ name: 'A', difference: 3.2 }, { name: 'B', difference: 5 }] },
+    { name: 'Game Color', ok: false, message: 'Down' },
+    { name: 'Pro Acryl', ok: true, data: [{ name: 'C', difference: 1.4 }, { name: 'D', difference: 'n/a' }] },
+  ];
+  const best = findBestOverall(sections);
+  assert.equal(best.paint.name, 'C');
+  assert.equal(best.range, 'Pro Acryl');
+  assert.equal(findBestOverall([{ name: 'X', ok: true, data: [] }]), null);
+});
+
+test('buildRangeResults names the closest paint over all ranges, escaped', () => {
+  const html = buildRangeResults([
+    { name: 'Citadel', ok: true, data: [{ name: 'A', paint_color: '#000000', difference: 3.2 }] },
+    { name: 'Pro <Acryl>', ok: true, data: [{ name: 'C <b>', paint_color: '#111111', difference: 1.4 }] },
+  ]);
+  assert.match(html, /Closest over all ranges: <strong[^>]*>C &lt;b&gt;<\/strong>\s*from Pro &lt;Acryl&gt; \(1\.40, very close\)/);
+  assert.doesNotMatch(buildRangeResults([{ name: 'X', ok: true, data: [] }]), /Closest over all ranges/);
 });
 
 test('buildColorCard leaves out the type line when the API sends no type', () => {
