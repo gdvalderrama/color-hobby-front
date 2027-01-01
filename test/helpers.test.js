@@ -274,3 +274,13 @@ test('keepOwned keeps the owned paints of each range, at most three', async () =
   assert.equal(c, sections[2]);
   assert.equal(ownedKey('A', paints(2)[1]), 'A|P1|Base');
 });
+
+test('filterPaints puts names that start with the text first', async () => {
+  const { filterPaints } = await import('../assets/js/app/helpers.js');
+  const paints = ['Mephiston Red', 'Evil Sunz Scarlet', 'Red Gore', 'Wild Rider Red', 'Khorne Red'].map(name => ({ name, paint_type: 'Layer' }));
+  assert.deepEqual(filterPaints(paints, 'red').map(p => p.name), ['Red Gore', 'Mephiston Red', 'Wild Rider Red', 'Khorne Red']);
+  assert.deepEqual(filterPaints(paints, '  SCAR ').map(p => p.name), ['Evil Sunz Scarlet']);
+  assert.deepEqual(filterPaints(paints, '(layer)').length, 5);
+  assert.deepEqual(filterPaints(paints, '', 2).map(p => p.name), ['Mephiston Red', 'Evil Sunz Scarlet']);
+  assert.deepEqual(filterPaints(null, 'x'), []);
+});

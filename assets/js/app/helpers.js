@@ -288,6 +288,22 @@ export function paintLabel(paint) {
   return type ? `${name} (${type})` : name;
 }
 
+// The paints whose label contains text (any case), the ones that start with
+// it first, at most max of them. Empty text gives the first max paints.
+export function filterPaints(paints, text, max = 50) {
+  const list = Array.isArray(paints) ? paints : [];
+  const wanted = String(text ?? '').trim().toLowerCase();
+  if (!wanted) return list.slice(0, max);
+  const starts = [];
+  const contains = [];
+  for (const paint of list) {
+    const label = paintLabel(paint).toLowerCase();
+    if (label.startsWith(wanted)) starts.push(paint);
+    else if (label.includes(wanted)) contains.push(paint);
+  }
+  return [...starts, ...contains].slice(0, max);
+}
+
 // Finds a paint by its label or its plain name, ignoring case and surrounding spaces.
 export function findPaintByName(paints, text) {
   const wanted = String(text ?? '').trim().toLowerCase();
