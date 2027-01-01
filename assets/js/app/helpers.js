@@ -157,6 +157,8 @@ function buildInputColor(inputHex) {
     Your color:
     <span class="inline-block w-6 h-6 rounded-sm border border-gray-300 dark:border-gray-600" style="background-color:${hex}" aria-hidden="true"></span>
     <span class="font-mono font-medium">${hex}</span>
+    <button type="button" data-copy-link
+      class="ml-auto min-h-9 text-xs px-3 py-1 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 border border-gray-300 dark:border-gray-600 rounded-sm transition duration-150">Copy link</button>
   </p>`;
 }
 
@@ -188,7 +190,7 @@ function buildFootnote(inputHex, withStars) {
 export function buildResults(data, inputHex = '', ownership = {}) {
   const colors = toColorList(data);
   if (colors.length === 0) return buildNotice('No matching paint found in this range.');
-  return `<div class="transition-opacity duration-300">
+  return `<div class="transition-opacity duration-150">
     ${buildInputColor(inputHex)}
     <h2 class="text-gray-700 dark:text-gray-200 font-semibold mb-3">Closest match${colors.length > 1 ? 'es' : ''}:</h2>
     ${buildCards(colors, inputHex, ownership)}
@@ -237,7 +239,7 @@ export function buildRangeResults(sections, inputHex = '', isOwned = () => false
   // the page for three columns (see data-columns there).
   const columns = Math.min(sections.length, 3);
   const grid = { 1: '', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' }[columns];
-  return `<div class="transition-opacity duration-300" data-columns="${columns}">
+  return `<div class="transition-opacity duration-150" data-columns="${columns}">
     ${buildInputColor(inputHex)}
     ${buildBestOverall(best)}
     <div class="grid gap-6 ${grid}">${parts.join('')}</div>

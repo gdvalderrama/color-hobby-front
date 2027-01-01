@@ -70,7 +70,7 @@ async function keyboardOutlines(page) {
     return { name: el.getAttribute('aria-label') || el.textContent.trim(), style: style.outlineStyle, color: style.outlineColor };
   });
   await page.getByLabel('Color (hex code)').focus();
-  for (const expected of ['Use color picker', 'Open color picker', 'Find matches', 'Copy hex code #007ac3', 'I own Guilliman Blue']) {
+  for (const expected of ['Use color picker', 'Open color picker', 'Find matches', 'Copy link', 'Copy hex code #007ac3', 'I own Guilliman Blue']) {
     await page.keyboard.press('Tab');
     const outline = await read();
     expect(outline.name).toBe(expected);
