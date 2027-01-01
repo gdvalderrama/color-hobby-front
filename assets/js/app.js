@@ -434,7 +434,10 @@ async function loadPaintRanges() {
       groups.get(brand).appendChild(option);
     }
     rangeSelect.replaceChildren(...(placeholder ? [placeholder] : []), ...groups.values());
+    // Without this the select falls back to the first range of the new list,
+    // because the placeholder is disabled.
     if (hasRange(rangeSelect, selected)) rangeSelect.value = selected;
+    else if (placeholder) rangeSelect.value = '';
     copyRanges(sourceRangeSelect);
     extraSelects().forEach(copyRanges);
     return true;
