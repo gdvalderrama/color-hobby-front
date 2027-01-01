@@ -47,6 +47,14 @@
 }
 
 /*
+  A red border on a field that app.js marks as invalid. Outside any layer, so
+  it wins over the gray border utilities, also the dark: ones.
+*/
+[aria-invalid='true'] {
+  border-color: var(--color-red-500);
+}
+
+/*
   Dark colors for the vanilla-picker popup. The picker adds its own style tag
   at runtime, so these rules start with `html` to win on specificity. Its blue
   focus outline still applies, because that rule has more classes.

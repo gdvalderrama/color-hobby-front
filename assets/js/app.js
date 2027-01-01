@@ -72,7 +72,6 @@ colorInput.addEventListener('input', () => {
 function validateInput(inputElement) {
   const feedbackElement = document.getElementById(`${inputElement.id}-feedback`);
   const valid = inputElement.checkValidity();
-  inputElement.classList.toggle('border-red-500', !valid);
   inputElement.setAttribute('aria-invalid', String(!valid));
   if (feedbackElement) {
     if (!valid) {
