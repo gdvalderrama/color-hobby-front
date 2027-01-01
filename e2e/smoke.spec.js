@@ -1,0 +1,112 @@
+// Smoke tests in a real browser, for what jsdom cannot check: the CSS, the
+// Content-Security-Policy, the color picker and the layout on a phone.
+const { test, expect } = require('@playwright/test');
+
+const API = /execute-api\.eu-west-1\.amazonaws\.com/;
+
+const MATCHES = [
+  { name: 'Guilliman Blue', paint_type: 'Glaze', paint_color: '#007ac3', difference: 4.01 },
+  { name: 'Ahriman Blue', paint_type: 'Layer', paint_color: '#1f8c9c', difference: 9.2 },
+];
+
+const RANGES = {
+  paint_ranges: [
+    { id: 'CPS', brand: 'Citadel', name: 'Citadel Painting System' },
+    { id: 'MPA', brand: 'Monument Hobbies', name: 'Pro Acryl' },
+    { id: 'VGC', brand: 'Vallejo', name: 'Game Color' },
+  ],
+};
+
+// Stubs the color API: GET /paint_ranges answers with RANGES, and every POST
+// with MATCHES. Returns the request bodies that the page sent.
+async function stubApi(page) {
+  const requests = [];
+  await page.route(API, async route => {
+    const request = route.request();
+    if (request.method() !== 'POST') {
+      await route.fulfill({ json: RANGES });
+      return;
+    }
+    requests.push(request.postDataJSON());
+    await route.fulfill({ json: MATCHES });
+  });
+  return requests;
+}
+
+// Collects console errors and uncaught exceptions. A CSP violation shows up
+// as a console error.
+function watchErrors(page) {
+  const errors = [];
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  page.on('pageerror', err => errors.push(err.message));
+  return errors;
+}
+
+test('a search shows the matches, without console errors or CSP violations', async ({ page }) => {
+  const errors = watchErrors(page);
+  const requests = await stubApi(page);
+  await page.goto('/');
+  await page.getByLabel('Find a match in').selectOption('CPS');
+  await page.getByLabel('Color (hex code)').fill('0370b1');
+  await page.getByRole('button', { name: 'Get Color!' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Closest matches:' })).toBeVisible();
+  await expect(page.getByText('Guilliman Blue')).toBeVisible();
+  expect(requests).toEqual([{ paint_range_id: 'CPS', color: '#0370b1', limit: 3 }]);
+  expect(new URL(page.url()).searchParams.get('color')).toBe('#0370b1');
+  expect(errors).toEqual([]);
+});
+
+test('the color picker sets the hex code', async ({ page }) => {
+  await stubApi(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Use color picker' }).click();
+  const popup = page.locator('.picker_wrapper.popup');
+  await expect(popup).toBeVisible();
+  await popup.locator('.picker_sl').click({ position: { x: 20, y: 20 } });
+  await popup.getByRole('button', { name: 'Ok' }).click();
+  await expect(page.getByLabel('Color (hex code)')).toHaveValue(/^#[0-9a-f]{6}$/);
+});
+
+test.describe('on a Pixel 10a in dark mode', () => {
+  test.use({ viewport: { width: 412, height: 923 }, colorScheme: 'dark' });
+
+  test('a comparison of three ranges fits the screen width', async ({ page }) => {
+    const requests = await stubApi(page);
+    await page.goto('/?range=CPS,VGC,MPA&color=%230370b1');
+    await expect(page.getByText('Closest over all ranges:')).toBeVisible();
+    expect(requests.map(r => r.paint_range_id)).toEqual(['CPS', 'VGC', 'MPA']);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBe(0);
+  });
+
+  test('the color picker opens below its button and stays on the screen', async ({ page }) => {
+    await stubApi(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Use color picker' }).click();
+    const popup = await page.locator('.picker_wrapper.popup').boundingBox();
+    const button = await page.getByRole('button', { name: 'Use color picker' }).boundingBox();
+    expect(popup.y).toBeGreaterThan(button.y);
+    expect(popup.x).toBeGreaterThanOrEqual(0);
+    expect(popup.x + popup.width).toBeLessThanOrEqual(412);
+  });
+
+  test('invalid fields get a red border', async ({ page }) => {
+    await stubApi(page);
+    await page.goto('/');
+    await page.addStyleTag({ content: '* { transition: none !important; }' });
+    await page.getByRole('button', { name: 'Get Color!' }).click();
+    // The color that the theme variable gives, in the form Chromium reports it.
+    const red = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.borderTop = '1px solid var(--color-red-500)';
+      document.body.append(probe);
+      return getComputedStyle(probe).borderTopColor;
+    });
+    for (const label of ['Find a match in', 'Color (hex code)']) {
+      const field = page.getByLabel(label);
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+      await expect(field).toHaveCSS('border-top-color', red);
+    }
+  });
+});
