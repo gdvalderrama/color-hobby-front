@@ -124,6 +124,29 @@
     </div>`;
   }
 
+  // The paint with the lowest difference over all ranges that answered, as
+  // { paint, range }, or null when no paint has a numeric difference.
+  function findBestOverall(sections) {
+    let best = null;
+    for (const section of sections) {
+      if (!section.ok) continue;
+      for (const paint of toColorList(section.data)) {
+        if (typeof paint.difference !== 'number') continue;
+        if (!best || paint.difference < best.paint.difference) best = { paint, range: section.name };
+      }
+    }
+    return best;
+  }
+
+  function buildBestOverall(best) {
+    if (!best) return '';
+    const hint = describeDifference(best.paint.difference);
+    return `<p class="text-sm text-gray-700 dark:text-gray-200 mb-4">
+      Closest over all ranges: <strong class="font-semibold">${escapeHtml(best.paint.name)}</strong>
+      from ${escapeHtml(best.range)} (${formatDifference(best.paint.difference)}${hint ? `, ${hint.toLowerCase()}` : ''}).
+    </p>`;
+  }
+
   // Results for a search in several ranges. Each section is
   // { name, ok, data } or { name, ok: false, message } for a failed request.
   function buildRangeResults(sections, inputHex = '') {
@@ -138,6 +161,7 @@
     });
     return `<div class="transition-opacity duration-300">
       ${buildInputColor(inputHex)}
+      ${buildBestOverall(findBestOverall(sections))}
       <div class="space-y-6">${parts.join('')}</div>
       ${buildFootnote(inputHex)}
     </div>`;
@@ -177,7 +201,7 @@
 
   const api = {
     isHex, normalizeHex, escapeHtml, formatDifference, describeDifference,
-    buildColorCard, buildResults, buildRangeResults, paintLabel, findPaintByName, parseState,
+    buildColorCard, buildResults, buildRangeResults, findBestOverall, paintLabel, findPaintByName, parseState,
     MAX_RANGES,
   };
   if (typeof module !== 'undefined' && module.exports) {
