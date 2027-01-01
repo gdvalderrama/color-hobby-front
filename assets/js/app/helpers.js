@@ -46,10 +46,30 @@ export function describeDifference(value) {
   return 'Clearly different';
 }
 
+// The key that the list of owned paints stores for a paint of a range.
+export function ownedKey(rangeId, paint) {
+  const name = String(paint?.name ?? '').trim();
+  const type = String(paint?.paint_type ?? '').trim();
+  return `${rangeId}|${name}|${type}`;
+}
+
+// The star button that marks a paint as owned. Only the pressed state changes
+// when it is clicked, so the look comes from aria-pressed.
+function buildOwnButton(key, name, owned) {
+  return `<button type="button" data-own="${escapeHtml(key)}" aria-pressed="${owned}" aria-label="I own ${escapeHtml(name)}"
+        title="Mark as a paint you own"
+        class="shrink-0 self-start -mt-2 -mr-2 p-2 text-2xl leading-none text-gray-500 dark:text-gray-400 hover:text-amber-600 dark:hover:text-amber-400 aria-pressed:text-amber-600 dark:aria-pressed:text-amber-400">${owned ? '★' : '☆'}</button>`;
+}
+
 // rank is the position in a list of several matches, or -1 for a single match.
 // inputHex is the color the user searched for; when valid, the swatch shows it
 // on the left half so the two colors can be compared side by side.
-export function buildColorCard(color, rank = -1, inputHex = '') {
+// ownership is { rangeId, isOwned(key) }; without a rangeId the card has no
+// star button.
+export function buildColorCard(color, rank = -1, inputHex = '', ownership = {}) {
+  const { rangeId = '', isOwned = () => false } = ownership;
+  const key = rangeId ? ownedKey(rangeId, color) : '';
+  const owned = key ? isOwned(key) : false;
   const yours = isHex(inputHex) ? inputHex.toLowerCase() : '';
   // The API can return 3-digit hex codes. Only a valid hex goes into attributes.
   const normalized = normalizeHex(color.paint_color);
@@ -59,20 +79,24 @@ export function buildColorCard(color, rank = -1, inputHex = '') {
     ? `<button type="button" data-copy="${hex}" aria-label="Copy hex code ${hex}"
           class="text-xs px-2 py-1 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 border border-gray-300 dark:border-gray-600 rounded-sm transition duration-150">Copy</button>`
     : '';
-  const badge = rank === 0
+  const bestBadge = rank === 0
     ? '<span class="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Best match</span>'
     : '';
+  const ownedBadge = key
+    ? `<span data-owned-badge class="${owned ? '' : 'hidden '}text-xs font-semibold uppercase tracking-wide text-green-700 dark:text-green-300">Owned</span>`
+    : '';
+  const badges = bestBadge || ownedBadge ? `<p class="flex flex-wrap gap-x-2">${bestBadge}${ownedBadge}</p>` : '';
   const hint = describeDifference(color.difference);
   const type = String(color.paint_type ?? '').trim();
   const typeLine = type ? `<p class="text-sm text-gray-600 dark:text-gray-300">Type: ${escapeHtml(type)}</p>` : '';
   return `
-  <div class="flex items-center gap-4 bg-white dark:bg-gray-900 border ${rank === 0 ? 'border-blue-300 dark:border-blue-500' : 'border-gray-200 dark:border-gray-600'} rounded-lg p-4 shadow-xs">
+  <div data-card class="flex items-center gap-4 bg-white dark:bg-gray-900 border ${rank === 0 ? 'border-blue-300 dark:border-blue-500' : 'border-gray-200 dark:border-gray-600'} rounded-lg p-4 shadow-xs">
     <div class="shrink-0 flex w-16 h-16 overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 shadow-inner" aria-hidden="true">
       ${yours ? `<div class="w-1/2" style="background-color:${yours}"></div>` : ''}
       <div class="flex-1" style="background-color:${hex || 'transparent'}"></div>
     </div>
     <div class="flex-1 min-w-0">
-      ${badge}
+      ${badges}
       <p class="font-semibold text-gray-800 dark:text-gray-100 wrap-break-word">${escapeHtml(color.name)}</p>
       ${typeLine}
       <p class="text-sm text-gray-600 dark:text-gray-300 flex items-center gap-2">
@@ -84,6 +108,7 @@ export function buildColorCard(color, rank = -1, inputHex = '') {
         <span class="font-medium">${formatDifference(color.difference)}</span>${hint ? ` (${hint})` : ''}
       </p>
     </div>
+    ${key ? buildOwnButton(key, String(color.name ?? ''), owned) : ''}
   </div>`;
 }
 
@@ -102,26 +127,27 @@ function toColorList(data) {
   return (Array.isArray(data) ? data : [data]).filter(c => c && typeof c === 'object');
 }
 
-function buildCards(colors, inputHex) {
-  return `<div class="space-y-3">${colors.map((c, i) => buildColorCard(c, colors.length > 1 ? i : -1, inputHex)).join('')}</div>`;
+function buildCards(colors, inputHex, ownership) {
+  return `<div class="space-y-3">${colors.map((c, i) => buildColorCard(c, colors.length > 1 ? i : -1, inputHex, ownership)).join('')}</div>`;
 }
 
 function buildNotice(text) {
   return `<div class="bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 px-4 py-3 rounded-sm">${escapeHtml(text)}</div>`;
 }
 
-function buildFootnote(inputHex) {
-  return `<p class="text-xs text-gray-600 dark:text-gray-300 mt-3">${isHex(inputHex) ? 'Each swatch shows your color on the left and the paint on the right. ' : ''}The difference is the CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye.</p>`;
+function buildFootnote(inputHex, withStars) {
+  return `<p class="text-xs text-gray-600 dark:text-gray-300 mt-3">${isHex(inputHex) ? 'Each swatch shows your color on the left and the paint on the right. ' : ''}The difference is the CIEDE2000 color difference. Lower is closer; under 2 is hard to tell apart by eye.${withStars ? ' Use the star to mark the paints you own; later results show them as Owned. The list stays in this browser.' : ''}</p>`;
 }
 
-export function buildResults(data, inputHex = '') {
+// ownership is { rangeId, isOwned(key) }, as for buildColorCard.
+export function buildResults(data, inputHex = '', ownership = {}) {
   const colors = toColorList(data);
   if (colors.length === 0) return buildNotice('No matching paint found in this range.');
   return `<div class="transition-opacity duration-300">
     ${buildInputColor(inputHex)}
     <h2 class="text-gray-700 dark:text-gray-200 font-semibold mb-3">Closest match${colors.length > 1 ? 'es' : ''}:</h2>
-    ${buildCards(colors, inputHex)}
-    ${buildFootnote(inputHex)}
+    ${buildCards(colors, inputHex, ownership)}
+    ${buildFootnote(inputHex, Boolean(ownership.rangeId))}
   </div>`;
 }
 
@@ -149,22 +175,23 @@ function buildBestOverall(best) {
 }
 
 // Results for a search in several ranges. Each section is
-// { name, ok, data } or { name, ok: false, message } for a failed request.
-export function buildRangeResults(sections, inputHex = '') {
+// { id, name, ok, data } or { id, name, ok: false, message } for a failed
+// request. isOwned(key) says if a paint is in the list of owned paints.
+export function buildRangeResults(sections, inputHex = '', isOwned = () => false) {
   const parts = sections.map(section => {
     const heading = `<h2 class="text-gray-700 dark:text-gray-200 font-semibold mb-3">${escapeHtml(section.name)}</h2>`;
     if (!section.ok) {
       return `<section>${heading}<div class="bg-red-100 dark:bg-red-950 border border-red-400 dark:border-red-800 text-red-700 dark:text-red-200 px-4 py-3 rounded-sm" role="alert">${escapeHtml(section.message || 'Something went wrong.')}</div></section>`;
     }
     const colors = toColorList(section.data);
-    const body = colors.length ? buildCards(colors, inputHex) : buildNotice('No matching paint found in this range.');
+    const body = colors.length ? buildCards(colors, inputHex, { rangeId: section.id, isOwned }) : buildNotice('No matching paint found in this range.');
     return `<section>${heading}${body}</section>`;
   });
   return `<div class="transition-opacity duration-300">
     ${buildInputColor(inputHex)}
     ${buildBestOverall(findBestOverall(sections))}
     <div class="space-y-6">${parts.join('')}</div>
-    ${buildFootnote(inputHex)}
+    ${buildFootnote(inputHex, sections.some(section => section.id))}
   </div>`;
 }
 
