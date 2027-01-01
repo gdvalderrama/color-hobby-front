@@ -157,6 +157,24 @@ test.describe('on a Pixel 10a in dark mode', () => {
     }
   });
 
+  test('the small controls of the form are at least 44px tall', async ({ page }) => {
+    await stubApi(page);
+    await page.goto('/');
+    const controls = [
+      page.getByText('Start from a paint you own'),
+      page.getByRole('button', { name: '+ Compare with another range' }),
+      page.getByRole('button', { name: 'Use color picker' }),
+      page.getByRole('button', { name: 'Open color picker' }),
+    ];
+    for (const control of controls) {
+      const box = await control.boundingBox();
+      expect(box.height, await control.textContent() || 'swatch').toBeGreaterThanOrEqual(44);
+    }
+    // The swatch is round, so it needs the width as well.
+    const swatch = await page.getByRole('button', { name: 'Open color picker' }).boundingBox();
+    expect(swatch.width).toBeGreaterThanOrEqual(44);
+  });
+
   test('the focus ring is a lighter blue in dark mode', async ({ page }) => {
     await stubApi(page);
     await page.goto('/');
