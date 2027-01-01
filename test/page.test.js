@@ -320,7 +320,7 @@ test('at most two extra ranges can be added, and removing one shows the button a
   $('add-range').click();
   assert.equal($('add-range').hidden, false);
   const first = $('extra-ranges').querySelector('select');
-  assert.ok(first.classList.contains('appearance-none'), 'the extra select looks like the main one');
+  assert.ok(first.classList.contains('range-select'), 'the extra select looks like the main one');
   assert.ok(first.parentElement.querySelector('svg'), 'the extra select has the same arrow icon');
   $('add-range').click();
   assert.equal($('add-range').hidden, true);

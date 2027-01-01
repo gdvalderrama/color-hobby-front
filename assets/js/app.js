@@ -304,13 +304,13 @@ function updateAddRangeButton() {
 function addExtraRange(value = '') {
   const row = document.createElement('div');
   row.className = 'flex gap-2';
-  // Same look as the main select: no native arrow, with a copy of its arrow icon,
-  // so the text in both lines up.
+  // Same class as the main select, plus a copy of its arrow icon, so the text
+  // in both lines up.
   const wrapper = document.createElement('div');
   wrapper.className = 'relative flex-1 min-w-0';
   const select = document.createElement('select');
   select.setAttribute('aria-label', 'Also find a match in');
-  select.className = 'block appearance-none w-full pr-8 bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-sm leading-tight focus:outline-hidden focus:bg-white dark:focus:bg-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500';
+  select.className = 'range-select';
   const placeholder = document.createElement('option');
   placeholder.value = '';
   placeholder.textContent = 'Choose a paint range...';
